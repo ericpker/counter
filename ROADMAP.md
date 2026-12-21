@@ -7,7 +7,8 @@
 - [x] Offer Android volume counting while the foreground switch is on. Consume repeats without adding extra counts.
 - [x] Provide opt-in sound bursts and short English speech sessions on both clients. Check common examples with the same test inputs.
 - [x] Provide a static site, a standalone HTML build, and an Android debug build workflow.
-- [ ] Verify the hosted Chrome checks, Gradle tests and APK download. Open the HTTPS site on a phone.
+- [x] Verify the hosted Chrome checks, Gradle tests, APK download and HTTPS deployment.
+- [ ] Open the [live site](https://ericpker.github.io/counter/) in Firefox on Android. Retest **Sounds → Start listening** after the [microphone checks](README.md#microphone-help). Check denial, retry, an active meter and Stop. Confirm Speech explains when recognition is unavailable.
 - [ ] Run the [phone checks](README.md#phone-checks). Compare a 20-item tally by touch, by volume key and by distinct sounds. Note missed inputs, accidental doubles and speech transcription errors.
 
 ## After testing

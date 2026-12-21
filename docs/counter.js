@@ -7,6 +7,7 @@ const reset = byId('reset');
 const total = byId('total');
 const dialog = document.querySelector('dialog');
 const methods = document.querySelectorAll('[data-mode]');
+const mic = byId('mic');
 const listen = byId('listen');
 const status = byId('status');
 const undo = byId('undo');
@@ -79,24 +80,27 @@ function choose(next) {
     undo.hidden = true;
     mode = next;
     for (const button of methods) button.setAttribute('aria-pressed', button.dataset.mode === mode);
-    byId('mic').hidden = mode === 'tap';
+    mic.hidden = mode === 'tap';
     if (mode === 'tap') return;
     const reason = unavailable(mode);
     byId('guide').textContent = reason || (mode === 'sounds'
-        ? 'Each distinct sound adds one. Pause briefly between sounds. Audio stays on this device.'
-        : 'Say a count in English (1–99). The last number sets the total. Your browser may send audio to a speech service.');
+        ? 'Press Start listening to count distinct sounds. Audio stays on your device.'
+        : 'Say “twenty one” for 21. The last English number (1–99) sets the total. Your browser may send audio to a speech service.');
     listen.hidden = Boolean(reason);
-    byId('mic').scrollIntoView({ block: 'nearest' });
+    mic.scrollIntoView({ block: 'nearest' });
 }
 
 function start() {
     if (document.hidden || dialog.open || mode === 'tap' || unavailable(mode)) return;
     previous = null;
     undo.hidden = true;
-    status.textContent = 'Starting…';
+    status.textContent = mode === 'sounds' ? 'Waiting for microphone…' : 'Starting…';
     listen.textContent = 'Stop';
     listen.setAttribute('data-active', '');
     session = new Microphone({
+        granted() {
+            status.textContent = 'Mic on. Starting audio…';
+        },
         ready() {
             status.textContent = 'Listening…';
             level.hidden = mode !== 'sounds';
@@ -111,6 +115,8 @@ function start() {
                 previous = before;
                 undo.hidden = false;
             }
+            // A multi-line error can push the retry button below a short screen.
+            mic.scrollIntoView({ block: 'nearest' });
         },
     });
     session.start(mode);

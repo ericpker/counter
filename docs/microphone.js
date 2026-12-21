@@ -5,11 +5,14 @@ const Audio = window.AudioContext || window.webkitAudioContext;
 
 export function unavailable(mode) {
     if (!window.isSecureContext) return 'Microphone use requires HTTPS or localhost.';
-    if (mode === 'sounds' && (!navigator.mediaDevices?.getUserMedia || !Audio || !window.AudioWorkletNode)) {
-        return 'Sound counting is unavailable in this browser. Tap still works.';
+    if (mode === 'sounds' && !navigator.mediaDevices?.getUserMedia) {
+        return 'This browser cannot request a microphone here. Open the live website or use Tap.';
+    }
+    if (mode === 'sounds' && (!Audio || !window.AudioWorkletNode)) {
+        return 'This browser cannot process sound levels. Try Tap or the Android app.';
     }
     if (mode === 'speech' && !Recognition) {
-        return 'This browser has no speech recognition. Try Sounds or Tap.';
+        return 'This browser has no speech recognition. Use the Android app for spoken numbers like “twenty one”, or try Sounds here.';
     }
     return '';
 }
@@ -26,9 +29,9 @@ export class Microphone {
         try {
             if (mode === 'speech') this.speech();
             else await this.sounds();
-        } catch (error) {
-            const denied = ['NotAllowedError', 'SecurityError'].includes(error.name);
-            this.finish(denied ? 'Allow microphone access to try again.' : 'Microphone unavailable. Try again.');
+        } catch {
+            this.finish(mode === 'speech' ? 'Could not start speech recognition. Try Sounds or Tap.'
+                : 'Could not start audio. Reload the page and try again.');
         }
     }
 
@@ -49,15 +52,20 @@ export class Microphone {
         this.callbacks.end(message, number);
     }
 
-    async sounds() {
-        const context = this.context = new Audio();
-        this.timer = setTimeout(() => this.finish('Could not start audio. Try again.'), 8000);
-        await context.resume();
-        if (this.closed) return;
-        await context.audioWorklet.addModule(new URL('meter.js', import.meta.url));
-        if (this.closed) return;
-        clearTimeout(this.timer);
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    async requestMicrophone() {
+        let stream;
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch (error) {
+            if (error.name === 'NotAllowedError' || error.name === 'SecurityError') {
+                this.finish('Mic blocked. Check site permissions and your browser’s mic access in device settings.');
+            } else if (error.name === 'NotFoundError') {
+                this.finish('No microphone found. Connect one and try again.');
+            } else {
+                this.finish('Mic unavailable. Close other apps using it and try again.');
+            }
+            return;
+        }
         if (this.closed) {
             stream.getTracks().forEach(track => track.stop());
             return;
@@ -66,6 +74,21 @@ export class Microphone {
         const track = stream.getAudioTracks()[0];
         if (!track || track.readyState !== 'live') return this.finish('Microphone disconnected.');
         track.onended = () => this.finish('Microphone disconnected.');
+        clearTimeout(this.timer);
+        this.callbacks.granted?.();
+        this.timer = setTimeout(() => this.finish('Audio did not start. Retry or use Tap.'), 8000);
+    }
+
+    async sounds() {
+        const context = this.context = new Audio();
+        // Start both from the button press. Audio startup can wait on mic permission.
+        this.timer = setTimeout(() => this.finish('No response. Check this site’s microphone permission.'), 30000);
+        await Promise.all([this.requestMicrophone(), context.resume()]);
+        if (this.closed) return;
+        await context.audioWorklet.addModule(new URL('meter.js', import.meta.url));
+        if (this.closed) return;
+        clearTimeout(this.timer);
+        if (context.state !== 'running') return this.finish('Listening interrupted.');
         context.onstatechange = () => {
             if (context.state !== 'running') this.finish('Listening interrupted.');
         };
@@ -78,7 +101,7 @@ export class Microphone {
             if (gate.accept(data)) this.callbacks.hit();
             if (++frames % 5 === 0) this.callbacks.level(Math.min(1, data * 10));
         };
-        context.createMediaStreamSource(stream).connect(node);
+        context.createMediaStreamSource(this.stream).connect(node);
         node.connect(context.destination); // The processor leaves its output silent.
         this.callbacks.ready();
     }

@@ -160,6 +160,7 @@ async function checkListening(page, url) {
     await preview(page, 'speech');
     assert.equal(await page.evaluate(() => window.requests.length), 0);
     assert.match(await page.textContent('#guide'), /may send audio/);
+    assert.match(await page.textContent('#guide'), /twenty one.*21/);
     await page.click('#add');
     await listen();
     await page.evaluate(() => window.requests[0].send('nine', false));
@@ -191,7 +192,8 @@ async function checkListening(page, url) {
     await mode('sounds');
     await page.evaluate(() => { window.fakeGet = 'deny'; });
     await listen();
-    await page.waitForFunction(() => document.querySelector('#status').textContent.includes('Allow'));
+    await page.waitForFunction(() => document.querySelector('#listen').textContent === 'Start listening');
+    assert.match(await page.textContent('#status'), /site.*browser|browser.*site/i);
     await total(21);
     await page.evaluate(() => { window.fakeGet = 'ready'; });
     await listen();
@@ -202,6 +204,38 @@ async function checkListening(page, url) {
     });
     assert.equal(await page.evaluate(() => window.tracks.at(-1).readyState), 'ended');
     await page.evaluate(() => window.testAudio.close());
+}
+
+async function checkPermission(page, url) {
+    await page.addInitScript(installTestInputs);
+    await page.addInitScript(() => {
+        // Some browsers wait for microphone access before resuming Web Audio.
+        AudioContext.prototype.resume = () => new Promise((resolve, reject) => {
+            window.failResume = () => reject(new DOMException('Audio blocked', 'NotAllowedError'));
+        });
+    });
+    await page.goto(url);
+    await page.tap('[data-mode=sounds]');
+    assert.equal(await page.evaluate(() => window.calls), 0);
+    await page.tap('#listen');
+    assert.equal(await page.evaluate(() => window.calls), 1,
+        'Start must request the microphone even while audio startup is stalled');
+    assert.match(await page.textContent('#status'), /Starting audio/);
+    await page.evaluate(() => window.failResume());
+    await page.waitForFunction(() => window.tracks[0].readyState === 'ended');
+    assert.match(await page.textContent('#status'), /audio/i);
+    assert.equal(await page.textContent('#listen'), 'Start listening');
+    await page.evaluate(() => { window.testAudio.close(); window.fakeGet = 'delay'; });
+    await page.tap('#listen');
+    await page.waitForFunction(() => window.resolveMic);
+    assert.match(await page.textContent('#status'), /microphone/i);
+    await page.tap('#listen');
+    await page.evaluate(() => { window.resolveMic(); window.failResume(); });
+    await page.waitForFunction(() => window.tracks[1].readyState === 'ended');
+    await page.evaluate(() => window.testAudio.close());
+    assert.equal(await page.textContent('#status'), '');
+    await page.tap('#add');
+    assert.equal(await page.textContent('#total'), '1');
 }
 
 async function checkSmallScreens(page, url) {
@@ -231,6 +265,11 @@ async function checkSmallScreens(page, url) {
         await page.evaluate(() => window.resolveMic());
         await page.waitForFunction(() => window.tracks.at(-1).readyState === 'ended');
         await page.evaluate(() => window.testAudio.close());
+        await page.evaluate(() => { window.fakeGet = 'deny'; });
+        await page.click('#listen');
+        await page.waitForFunction(() => document.querySelector('#status').textContent.includes('blocked'));
+        await inView('#status');
+        await inView('#listen');
     }
 }
 
@@ -244,6 +283,7 @@ async function checkFallback(page, url) {
     await page.click('[data-mode=speech]');
     assert.ok(await page.isHidden('#listen'));
     assert.match(await page.textContent('#guide'), /no speech recognition/);
+    assert.match(await page.textContent('#guide'), /Android app/);
     assert.ok(await page.isVisible('#storage'));
     await page.tap('#add');
     assert.equal(await page.textContent('#total'), '1');
@@ -257,8 +297,9 @@ try {
     const standalone = pathToFileURL(resolve('build/Counter.html')).href;
     browser = process.argv.includes('--firefox') ? await firefox.launch()
         : await chromium.launch({ channel: 'chrome', chromiumSandbox: true });
-    for (const [check, url] of [[checkSmallScreens, rootUrl], [checkCounter, rootUrl], [checkFallback, rootUrl],
-        [checkListening, rootUrl], [checkCounter, standalone], [checkListening, standalone]]) {
+    for (const [check, url] of [[checkPermission, rootUrl], [checkSmallScreens, rootUrl],
+        [checkCounter, rootUrl], [checkFallback, rootUrl], [checkListening, rootUrl],
+        [checkPermission, standalone], [checkCounter, standalone], [checkListening, standalone]]) {
         const page = await browser.newPage({ viewport: mobile, hasTouch: true, reducedMotion: 'reduce' });
         page.setDefaultTimeout(7000);
         const errors = [];

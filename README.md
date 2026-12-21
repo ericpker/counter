@@ -1,6 +1,8 @@
 # Counter
 
-One tally with a large **+** button, **Subtract one** and a confirmed reset. The Android app and the [website](docs/index.html) each remember their own total on the current device. There's no account, sync or analytics.
+**[Open Counter in your browser](https://ericpker.github.io/counter/)** · [Android builds](https://github.com/ericpker/counter/actions/workflows/android.yml) · [Microphone help](#microphone-help)
+
+One tally with a large **+** button, **Subtract one** and a confirmed reset. The Android app and the website each remember their own total on the current device. There's no account, sync or analytics.
 
 | Control | Android | Browser |
 | --- | --- | --- |
@@ -16,7 +18,18 @@ Choose **Sounds** or **Speech**, then press **Start listening**. Choosing the mo
 - **Sounds** adds one for each distinct burst. Try four taps with a short pause between them. A steady tone counts once. Noise, echoes and connected syllables can affect the result. Audio levels are processed on the device. Counter keeps no recording.
 - **Speech** listens for one phrase in English, then stops. Say “one two three four” to set the total to 4, or “twenty one” to set it to 21. **Undo** restores the previous total. A manual change cancels pending speech. Names, commands, zero and unrecognized phrases leave the count alone. The trial supports 1–99. Recognition can join digits, so check the result.
 - The device or browser may send speech audio to its recognition service. Android requests offline recognition when possible. Counter saves only the total. For local audio processing, choose **Sounds**.
-- If access was denied, allow the microphone in the browser's site permissions or Android app settings and press **Start listening** again. Availability depends on the device, browser and language service. Tap works without a microphone.
+
+### Microphone help
+
+On [the live site](https://ericpker.github.io/counter/), choose **Sounds → Start listening**. If there is no prompt, check for **Listening** and a moving sound meter first. The browser may already have permission.
+
+If Firefox reports a blocked microphone, reload the page and try **Sounds → Start listening** again. A reload can clear a temporary block. If there is still no prompt on Android, check both permissions.
+
+1. In Firefox, open **Settings → Site settings** (called **Site permissions** in some versions). Choose **Microphone → Ask to allow**. Under **Exceptions**, check `ericpker.github.io` and remove any microphone block.
+2. In [Android settings](https://support.mozilla.org/en-US/kb/how-manage-your-camera-and-microphone-permissions), open **Apps → Firefox → Permissions → Microphone** and allow access while using the app. Check the phone’s **Microphone access** switch too.
+3. Return to Counter, reload and try **Sounds → Start listening**. Allow the site when prompted. Keep the site's stored data intact to preserve your count.
+
+**Speech** needs a separate [browser speech recognition feature](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition#browser_compatibility). Firefox for Android lacks it, so Speech cannot start there even with microphone access. Use the [Android app](#android) or a supported browser for spoken numbers. **Sounds** counts separate noises without interpreting words. **Tap** always works without a microphone.
 
 ## Android
 
@@ -39,6 +52,8 @@ flutter build apk --debug --no-pub
 The APK is `build/app/outputs/flutter-apk/app-debug.apk`. The runner under `android/` is generated. Edit the Kotlin sources in `platform/` and the launcher art in `art/icon.svg`. If the runner differs, keep local edits by moving it aside before rerunning the setup command. To render a set of example screens under `build/previews/`, run `COUNTER_PREVIEWS=1 flutter test --no-pub`.
 
 ## Website
+
+**[Launch the live website](https://ericpker.github.io/counter/)**. No download or setup is needed.
 
 Serve the static files in `docs/` from any HTTPS host. For [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site), select **Deploy from a branch**, **main**, **/docs** and save. This only publishes the site files. The APK workflow runs separately.
 
@@ -68,4 +83,4 @@ For Firefox, install it with `node node_modules/playwright/cli.js install firefo
 1. Start at zero. Tap twice. In the app, enable **Volume buttons**. Hold Up, release, press Up twice, then Down once. Expect 4 and unchanged audio volume. Repeat at minimum and maximum volume.
 2. Switch away, use the keys for audio and return. Expect the tally and an off switch. Reopen, cancel Reset, then confirm it. Subtract should stop at zero.
 3. In each client, start **Sounds** and make four separated taps. Try a continuous sound. Stop and verify the microphone indicator clears. Try denial, retry and switching away while listening.
-4. In **Speech**, try “one two three four”, check for 4 and tap Undo. Confirm you can cancel before a result, adjust manually and see Stop in portrait and landscape.
+4. In the app or a supported browser, try **Speech** with “one two three four”, check for 4 and tap Undo. Confirm you can cancel before a result, adjust manually and see Stop in portrait and landscape. In Firefox for Android, check the unsupported message and switch back to Sounds.
