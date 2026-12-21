@@ -1,9 +1,43 @@
 package dev.ericpker.counter
 
+import android.media.AudioRecord
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SoundCaptureTest {
+    @Test
+    fun stopDuringAnEmptyReadReturnsWithoutWaitingForAnotherSample() {
+        var reads = 0
+        SoundCapture.pump(ShortArray(SoundCapture.FRAME), { reads == 0 }, { _, _, _, mode ->
+            assertEquals(AudioRecord.READ_NON_BLOCKING, mode)
+            reads++
+            0
+        }) { error("No audio delivered") }
+        assertEquals(1, reads)
+    }
+
+    @Test
+    fun partialReadsAndEmptyPollsProduceOneCompleteFrame() {
+        val offsets = mutableListOf<Int>()
+        var delivered = 0
+        SoundCapture.pump(ShortArray(SoundCapture.FRAME), { delivered == 0 && offsets.size <= 3 }, { data, offset, size, _ ->
+            offsets.add(offset)
+            val count = when (offsets.size) {
+                1 -> 15
+                2 -> 0
+                else -> size
+            }
+            data.fill(16384, offset, offset + count)
+            count
+        }) {
+            assertArrayEquals(doubleArrayOf(0.5), it, 1e-10)
+            delivered++
+        }
+        assertEquals(listOf(0, 15, 15), offsets)
+        assertEquals(1, delivered)
+    }
+
     @Test
     fun emitsOneNormalizedLevelPerTenMilliseconds() {
         val samples = ShortArray(SoundCapture.FRAME * 5) { index ->

@@ -38,18 +38,32 @@ internal object SoundCapture {
             recorder.startRecording()
             check(recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING)
             ready()
-            var offset = 0
-            while (active()) {
-                val n = recorder.read(samples, offset, samples.size - offset)
-                check(n > 0)
-                offset += n
-                if (offset == samples.size) {
-                    deliver(levels(samples))
-                    offset = 0
-                }
-            }
+            pump(samples, active, recorder::read, deliver)
         } finally {
             recorder.release()
+        }
+    }
+
+    // Recheck cancellation even if the driver stops producing samples.
+    fun pump(
+        samples: ShortArray,
+        active: () -> Boolean,
+        read: (ShortArray, Int, Int, Int) -> Int,
+        deliver: (DoubleArray) -> Unit,
+    ) {
+        var offset = 0
+        while (active()) {
+            val n = read(samples, offset, samples.size - offset, AudioRecord.READ_NON_BLOCKING)
+            check(n >= 0)
+            if (n == 0) {
+                Thread.sleep(10)
+                continue
+            }
+            offset += n
+            if (offset == samples.size) {
+                if (active()) deliver(levels(samples))
+                offset = 0
+            }
         }
     }
 }
