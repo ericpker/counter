@@ -2,6 +2,9 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'input_controls.dart';
+import 'microphone.dart';
+
 const _ink = Color(0xff23201d);
 const _paper = Color(0xfffaf7ef);
 const _orange = Color(0xffff682e);
@@ -28,6 +31,7 @@ ThemeData counterTheme(Brightness brightness) {
 class CounterControls extends StatelessWidget {
   const CounterControls({
     super.key,
+    required this.mic,
     required this.count,
     required this.onAdd,
     required this.onSubtract,
@@ -37,6 +41,7 @@ class CounterControls extends StatelessWidget {
     required this.onToggle,
   });
 
+  final Microphone mic;
   final int count;
   final VoidCallback onAdd;
   final VoidCallback? onSubtract;
@@ -51,10 +56,17 @@ class CounterControls extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, size) {
         final wide = size.maxWidth > size.maxHeight && size.maxWidth >= 520;
+        final hasMic = mic.mode != InputMode.tap;
         final width = math.min(size.maxWidth, wide ? 840.0 : 510.0);
         final buttonSize = math.min(
           width * (wide ? .38 : .72),
-          (size.maxHeight * (wide ? .5 : .34)).clamp(150.0, 304.0),
+          (size.maxHeight *
+                  (wide
+                      ? .5
+                      : hasMic
+                      ? .225
+                      : .29))
+              .clamp(140.0, 304.0),
         );
         final total = Column(
           mainAxisSize: MainAxisSize.min,
@@ -75,10 +87,14 @@ class CounterControls extends StatelessWidget {
                 child: Text(
                   '$count',
                   style: TextStyle(
-                    fontSize: (size.maxHeight * (wide ? .25 : .185)).clamp(
-                      80.0,
-                      180.0,
-                    ),
+                    fontSize:
+                        (size.maxHeight *
+                                (wide
+                                    ? .25
+                                    : hasMic
+                                    ? .12
+                                    : .17))
+                            .clamp(80.0, 180.0),
                     height: 1.1,
                     fontWeight: FontWeight.w800,
                     fontFeatures: const [FontFeature.tabularFigures()],
@@ -165,12 +181,16 @@ class CounterControls extends StatelessWidget {
                         )
                       else ...[
                         Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          padding: EdgeInsets.symmetric(
+                            vertical: hasMic ? 5 : 12,
+                          ),
                           child: total,
                         ),
                         add,
                         Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 18),
+                          padding: EdgeInsets.symmetric(
+                            vertical: hasMic ? 10 : 18,
+                          ),
                           child: subtract,
                         ),
                       ],
@@ -197,6 +217,8 @@ class CounterControls extends StatelessWidget {
                         activeThumbColor: _ink,
                         onChanged: onToggle,
                       ),
+                      const SizedBox(height: 10),
+                      InputControls(mic: mic),
                     ],
                   ),
                 ),

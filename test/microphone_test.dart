@@ -1,0 +1,184 @@
+import 'dart:typed_data';
+
+import 'package:counter/main.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+const mic = MethodChannel('counter/microphone');
+
+void main() {
+  late List<MethodCall> calls;
+  late int saved;
+
+  Future<void> open(WidgetTester tester) async {
+    calls = [];
+    saved = 0;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(mic, (
+      call,
+    ) async {
+      calls.add(call);
+      return true;
+    });
+    await tester.pumpWidget(
+      CounterApp(
+        load: () async => saved,
+        save: (n) async {
+          saved = n;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester tester, String text) async {
+    final button = find.text(text);
+    expect(button, findsOneWidget);
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> event(
+    WidgetTester tester,
+    int id,
+    String name, [
+    Object? data,
+  ]) async {
+    final call = MethodCall(name, {'id': id, 'data': data});
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      mic.name,
+      mic.codec.encodeMethodCall(call),
+      (_) {},
+    );
+    await tester.pumpAndSettle();
+  }
+
+  int current() =>
+      (calls.lastWhere((c) => c.method == 'start').arguments as Map)['id']
+          as int;
+
+  Future<int> start(WidgetTester tester) async {
+    await tap(tester, 'Start listening');
+    final id = current();
+    await event(tester, id, 'ready');
+    expect(find.text('Listening…'), findsOneWidget);
+    return id;
+  }
+
+  testWidgets('the user can reach Stop and Undo on a short display', (
+    tester,
+  ) async {
+    await open(tester);
+    tester.view.physicalSize = const Size(320, 568);
+    await tester.pumpAndSettle();
+    await tap(tester, 'Speech');
+    void visible(String text) {
+      final box = tester.getRect(find.text(text));
+      expect(box.top, greaterThanOrEqualTo(0));
+      expect(box.bottom, lessThanOrEqualTo(568), reason: text);
+    }
+
+    visible('Start listening');
+    final id = await start(tester);
+    visible('Stop');
+    await event(tester, id, 'speech', 'one two');
+    visible('Undo');
+    visible('Start listening');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a sound session counts four bursts and discards stale levels', (
+    tester,
+  ) async {
+    await open(tester);
+    await tap(tester, 'Sounds');
+    expect(calls, isEmpty);
+    final id = await start(tester);
+    final levels = Float64List.fromList([
+      for (var i = 0; i < 4; i++) ...[
+        ...List.filled(18, 0.0),
+        ...List.filled(5, 0.2),
+      ],
+    ]);
+    await event(tester, id, 'levels', levels);
+    expect(saved, 4);
+    expect(find.text('4'), findsOneWidget);
+    await tap(tester, 'Stop');
+    expect(calls.last.method, 'stop');
+    final next = await start(tester);
+    await event(tester, id, 'levels', levels);
+    expect(saved, 4);
+    await event(tester, next, 'levels', levels);
+    expect(saved, 8);
+    await event(tester, next, 'end', 'interrupted');
+    expect(find.text('Start listening'), findsOneWidget);
+    await event(tester, next, 'levels', levels);
+    expect(saved, 8);
+  });
+
+  testWidgets('spoken values replace the total once and offer undo', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pumpAndSettle();
+    await tap(tester, 'Speech');
+    expect(find.textContaining('may send audio'), findsOneWidget);
+    expect(calls, isEmpty);
+    final id = await start(tester);
+    await event(tester, id, 'speech', 'one two three four');
+    expect(saved, 4);
+    await event(tester, id, 'speech', 'five');
+    expect(saved, 4);
+    await tap(tester, 'Undo');
+    expect(saved, 1);
+    final again = await start(tester);
+    await event(tester, again, 'speech', 'zero');
+    expect(saved, 1);
+    expect(find.text('Undo'), findsNothing);
+    expect(find.text('Start listening'), findsOneWidget);
+  });
+
+  testWidgets('tap, reset and mode changes cancel speech in progress', (
+    tester,
+  ) async {
+    await open(tester);
+    await tap(tester, 'Speech');
+    final id = await start(tester);
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pumpAndSettle();
+    await event(tester, id, 'speech', 'twenty');
+    expect(saved, 1);
+    final reset = await start(tester);
+    await tap(tester, 'Reset');
+    await event(tester, reset, 'speech', 'four');
+    await tap(tester, 'Cancel');
+    expect(saved, 1);
+    await tap(tester, 'Start listening');
+    final pending = current();
+    await tap(tester, 'Tap');
+    await event(tester, pending, 'ready');
+    await event(tester, pending, 'speech', 'three');
+    expect(find.text('Stop'), findsNothing);
+    expect(saved, 1);
+  });
+
+  testWidgets('permission denial can be retried and touch stays available', (
+    tester,
+  ) async {
+    await open(tester);
+    await tap(tester, 'Sounds');
+    await tap(tester, 'Start listening');
+    await event(tester, current(), 'end', 'denied');
+    expect(find.textContaining('Allow microphone'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pumpAndSettle();
+    expect(saved, 1);
+    await start(tester);
+    await tap(tester, 'Tap');
+  });
+}

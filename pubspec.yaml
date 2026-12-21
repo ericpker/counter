@@ -1,5 +1,5 @@
 name: counter
-description: A single offline tally for Android with optional volume button controls.
+description: A local tally with optional volume buttons, sound counting and spoken numbers.
 publish_to: none
 version: 0.1.0+1
 environment:

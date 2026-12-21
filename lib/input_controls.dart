@@ -1,0 +1,156 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import 'microphone.dart';
+
+class InputControls extends StatefulWidget {
+  const InputControls({super.key, required this.mic});
+  final Microphone mic;
+
+  @override
+  State<InputControls> createState() => _InputControlsState();
+}
+
+class _InputControlsState extends State<InputControls> {
+  Microphone get mic => widget.mic;
+  final _listen = GlobalKey();
+  (InputMode, String, Size)? _layout;
+
+  @override
+  Widget build(BuildContext context) {
+    // Expanding the instructions or status must leave Stop in reach. Never
+    // scroll on every count, so the user can still reach the other controls.
+    final layout = (mic.mode, mic.status, MediaQuery.sizeOf(context));
+    if (layout != _layout && mic.mode != InputMode.tap) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final button = _listen.currentContext;
+        if (button != null) {
+          unawaited(
+            Scrollable.ensureVisible(
+              button,
+              alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+            ),
+          );
+        }
+      });
+    }
+    _layout = layout;
+    final colors = Theme.of(context).colorScheme;
+    final speech = mic.mode == InputMode.speech;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.surfaceContainer,
+            borderRadius: BorderRadius.circular(26),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: Row(
+              children: [
+                _choice(
+                  context,
+                  InputMode.tap,
+                  'Tap',
+                  Icons.touch_app_outlined,
+                ),
+                _choice(context, InputMode.sounds, 'Sounds', Icons.graphic_eq),
+                _choice(
+                  context,
+                  InputMode.speech,
+                  'Speech',
+                  Icons.mic_none_rounded,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (mic.mode != InputMode.tap) ...[
+          const SizedBox(height: 12),
+          Text(
+            speech
+                ? 'Say a count in English (1–99). The last number sets the total. Android may send audio to a speech service.'
+                : 'Each distinct sound adds one. Pause briefly between sounds. Audio stays on this device.',
+          ),
+          if (mic.status.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Wrap(
+                spacing: 12,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      mic.status,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  if (mic.canUndo)
+                    TextButton(onPressed: mic.undo, child: const Text('Undo')),
+                  if (mic.active && !speech)
+                    SizedBox(
+                      width: 92,
+                      child: ValueListenableBuilder(
+                        valueListenable: mic.level,
+                        builder: (_, value, _) => LinearProgressIndicator(
+                          value: value,
+                          semanticsLabel: 'Sound level',
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 10),
+          FilledButton(
+            key: _listen,
+            onPressed: mic.toggle,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(48, 50),
+              backgroundColor: mic.active
+                  ? const Color(0xffff692e)
+                  : colors.onSurface,
+              foregroundColor: mic.active
+                  ? const Color(0xff23201d)
+                  : colors.surface,
+            ),
+            child: Text(mic.active ? 'Stop' : 'Start listening'),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _choice(
+    BuildContext context,
+    InputMode mode,
+    String title,
+    IconData icon,
+  ) {
+    final colors = Theme.of(context).colorScheme;
+    final selected = mic.mode == mode;
+    return Expanded(
+      child: Semantics(
+        selected: selected,
+        child: TextButton(
+          style: TextButton.styleFrom(
+            foregroundColor: selected ? colors.surface : colors.onSurface,
+            backgroundColor: selected ? colors.onSurface : null,
+            minimumSize: const Size(48, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          ),
+          onPressed: () => mic.select(mode),
+          child: Wrap(
+            spacing: 5,
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [Icon(icon, size: 19), Text(title)],
+          ),
+        ),
+      ),
+    );
+  }
+}

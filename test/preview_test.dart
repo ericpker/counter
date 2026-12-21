@@ -68,6 +68,13 @@ void main() {
     await capture('reset');
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    await tester.tap(find.text('Sounds'));
+    await capture('sounds');
+    await tester.tap(find.text('Speech'));
+    await capture('speech');
+    await tester.tap(find.text('Tap'));
+    await tester.pumpAndSettle();
     tester.view.physicalSize = const Size(780, 360);
     await capture('landscape');
   });

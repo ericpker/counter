@@ -18,18 +18,26 @@ import sys
 manifest = Path(sys.argv[1])
 text = manifest.read_text()
 label = 'android:label="counter"'
-if text.count(label) != 1:
+if any(text.count(tag) != 1 for tag in (label, '<application', '<queries>')):
     raise SystemExit('Check the Android manifest template.')
-manifest.write_text(text.replace(label, 'android:label="Counter" android:allowBackup="false"'))
+text = text.replace(label, 'android:label="Counter" android:allowBackup="false"')
+text = text.replace('<application', '''<uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+    <application''')
+text = text.replace('<queries>', '''<queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
+        </intent>''')
+manifest.write_text(text)
 PY
   test -f "$runner/$kotlin/MainActivity.kt"
   cp platform/*.kt "$runner/$kotlin/"
   mkdir -p "$runner/$tests"
-  cp tool/VolumeButtonsTest.kt "$runner/$tests/"
+  cp tool/*Test.kt "$runner/$tests/"
   printf '\ndependencies { testImplementation("junit:junit:4.13.2") }\n' >> "$runner/app/build.gradle.kts"
   cp -R "$runner" android
 fi
-for source in platform/*.kt tool/VolumeButtonsTest.kt; do
+for source in platform/*.kt tool/*Test.kt; do
   target=$kotlin
   if [[ $source == tool/* ]]; then target=$tests; fi
   cmp -s "$source" "android/$target/${source##*/}" || {

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'controls.dart';
+import 'microphone.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -43,6 +44,7 @@ class _Counter extends StatefulWidget {
 
 class _CounterState extends State<_Counter> {
   static const _volume = MethodChannel('counter/volume');
+  late final Microphone _mic;
   int? _count;
   bool _loadingFailed = false;
   bool _saving = false;
@@ -54,12 +56,14 @@ class _CounterState extends State<_Counter> {
   @override
   void initState() {
     super.initState();
+    _mic = Microphone(() => _count!, (n) => _change(n, fromMic: true));
     _volume.setMethodCallHandler(_receive);
     unawaited(_load());
   }
 
   @override
   void dispose() {
+    _mic.dispose();
     _volume.setMethodCallHandler(null);
     super.dispose();
   }
@@ -93,10 +97,11 @@ class _CounterState extends State<_Counter> {
     }
   }
 
-  void _change(int value) {
+  void _change(int value, {bool fromMic = false}) {
     if (value < 0 || value == _count || _confirming) return;
+    if (!fromMic) _mic.manualChange();
     setState(() => _count = value);
-    unawaited(HapticFeedback.selectionClick());
+    if (!_mic.active && !fromMic) unawaited(HapticFeedback.selectionClick());
     unawaited(_save());
   }
 
@@ -139,6 +144,7 @@ class _CounterState extends State<_Counter> {
 
   Future<void> _reset() async {
     if (_confirming || _count == 0) return;
+    _mic.stop();
     _confirming = true;
     final reset = await showDialog<bool>(
       context: context,
@@ -177,14 +183,18 @@ class _CounterState extends State<_Counter> {
     }
     return Scaffold(
       body: SafeArea(
-        child: CounterControls(
-          count: _count!,
-          onAdd: () => _change(_count! + 1),
-          onSubtract: _count == 0 ? null : () => _change(_count! - 1),
-          onReset: _count == 0 ? null : _reset,
-          onRetry: _unsaved ? _save : null,
-          volume: _enabled,
-          onToggle: _switching ? null : _toggle,
+        child: ListenableBuilder(
+          listenable: _mic,
+          builder: (_, _) => CounterControls(
+            mic: _mic,
+            count: _count!,
+            onAdd: () => _change(_count! + 1),
+            onSubtract: _count == 0 ? null : () => _change(_count! - 1),
+            onReset: _count == 0 ? null : _reset,
+            onRetry: _unsaved ? _save : null,
+            volume: _enabled,
+            onToggle: _switching ? null : _toggle,
+          ),
         ),
       ),
     );
