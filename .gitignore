@@ -1,0 +1,33 @@
+# Flutter and the generated Android runner
+.dart_tool/
+.metadata
+.flutter-plugins*
+build/
+android/
+coverage/
+pubspec_overrides.yaml
+*.iml
+.idea/
+.vscode/
+.DS_Store
+__pycache__/
+*.pyc
+*.log
+*.apk
+*.aab
+
+# Local environment, credentials and signing
+.env
+.env.*
+.ssh/
+*.key
+*.pem
+*.pub
+*.keystore
+*.jks
+*.p12
+key.properties
+local.properties
+
+# Web tooling
+node_modules/

@@ -1,0 +1,29 @@
+# Shared Flutter rules. Keep project exceptions narrow and explain them in source.
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+
+linter:
+  rules:
+    - avoid_relative_lib_imports
+    - avoid_returning_null_for_void
+    - avoid_types_as_parameter_names
+    - cancel_subscriptions
+    - close_sinks
+    - collection_methods_unrelated_type
+    - depend_on_referenced_packages
+    - discarded_futures
+    - hash_and_equals
+    - implementation_imports
+    - library_private_types_in_public_api
+    - no_adjacent_strings_in_list
+    - no_duplicate_case_values
+    - no_logic_in_create_state
+    - test_types_in_equals
+    - throw_in_finally
+    - unawaited_futures
+    - unrelated_type_equality_checks
+    - use_build_context_synchronously
+    - valid_regexps

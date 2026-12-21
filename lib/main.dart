@@ -1,0 +1,192 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'controls.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  final storage = SharedPreferencesAsync();
+  runApp(
+    CounterApp(
+      load: () async => await storage.getInt('count') ?? 0,
+      save: (value) => storage.setInt('count', value),
+    ),
+  );
+}
+
+class CounterApp extends StatelessWidget {
+  const CounterApp({super.key, required this.load, required this.save});
+  final Future<int> Function() load;
+  final Future<void> Function(int) save;
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Counter',
+    debugShowCheckedModeBanner: false,
+    theme: counterTheme(Brightness.light),
+    darkTheme: counterTheme(Brightness.dark),
+    home: _Counter(load: load, save: save),
+  );
+}
+
+class _Counter extends StatefulWidget {
+  const _Counter({required this.load, required this.save});
+  final Future<int> Function() load;
+  final Future<void> Function(int) save;
+
+  @override
+  State<_Counter> createState() => _CounterState();
+}
+
+class _CounterState extends State<_Counter> {
+  static const _volume = MethodChannel('counter/volume');
+  int? _count;
+  bool _loadingFailed = false;
+  bool _saving = false;
+  bool _unsaved = false;
+  bool _confirming = false;
+  bool _enabled = false;
+  bool _switching = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _volume.setMethodCallHandler(_receive);
+    unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _volume.setMethodCallHandler(null);
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    if (_loadingFailed) setState(() => _loadingFailed = false);
+    try {
+      final value = await widget.load();
+      if (mounted) setState(() => _count = value < 0 ? 0 : value);
+    } catch (_) {
+      // Never overwrite a previous total with zero after a failed read.
+      if (mounted) setState(() => _loadingFailed = true);
+    }
+  }
+
+  // Save in order and coalesce taps that arrive during a write.
+  Future<void> _save() async {
+    if (_saving) return;
+    _saving = true;
+    try {
+      int value;
+      do {
+        value = _count!;
+        await widget.save(value);
+      } while (mounted && value != _count);
+      if (mounted && _unsaved) setState(() => _unsaved = false);
+    } catch (_) {
+      if (mounted) setState(() => _unsaved = true);
+    } finally {
+      _saving = false;
+    }
+  }
+
+  void _change(int value) {
+    if (value < 0 || value == _count || _confirming) return;
+    setState(() => _count = value);
+    unawaited(HapticFeedback.selectionClick());
+    unawaited(_save());
+  }
+
+  Future<void> _receive(MethodCall call) async {
+    if (call.method == 'disarmed') {
+      setState(() {
+        _enabled = false;
+        _switching = false;
+      });
+    } else if (call.method == 'adjust' && _enabled && _count != null) {
+      final step = call.arguments;
+      if (step is int && (step == 1 || step == -1)) _change(_count! + step);
+    }
+  }
+
+  Future<void> _toggle(bool value) async {
+    if (_switching) return;
+    setState(() => _switching = true);
+    bool accepted;
+    try {
+      accepted = await _volume.invokeMethod<bool>('setEnabled', value) ?? false;
+    } on Exception {
+      accepted = false;
+    }
+    if (!mounted || !_switching) return;
+    setState(() {
+      _enabled = accepted;
+      _switching = false;
+    });
+    if (value && !accepted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Volume buttons unavailable. You can still tap to count.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _reset() async {
+    if (_confirming || _count == 0) return;
+    _confirming = true;
+    final reset = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Reset count?'),
+        content: Text('Your total of $_count will go back to zero.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Reset'),
+          ),
+        ],
+      ),
+    );
+    _confirming = false;
+    if (mounted && reset == true) _change(0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_count == null) {
+      return Scaffold(
+        body: Center(
+          child: _loadingFailed
+              ? RetryNotice(
+                  message: 'Could not load your count.',
+                  onRetry: _load,
+                )
+              : const CircularProgressIndicator(),
+        ),
+      );
+    }
+    return Scaffold(
+      body: SafeArea(
+        child: CounterControls(
+          count: _count!,
+          onAdd: () => _change(_count! + 1),
+          onSubtract: _count == 0 ? null : () => _change(_count! - 1),
+          onReset: _count == 0 ? null : _reset,
+          onRetry: _unsaved ? _save : null,
+          volume: _enabled,
+          onToggle: _switching ? null : _toggle,
+        ),
+      ),
+    );
+  }
+}
