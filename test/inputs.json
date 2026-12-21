@@ -1,0 +1,39 @@
+{
+  "speech": {
+    "one": 1,
+    "One, two, three, FOUR.": 4,
+    "1 2 3 4": 4,
+    "1234": 4,
+    "1, 2, 3, 4.": 4,
+    "5 6 seven": 7,
+    "nineteen twenty twenty-one": 21,
+    "twenty one, twenty two": 22,
+    "ninety-nine": 99,
+    "42": 42,
+    "13 14 15": 15,
+    "7!": 7,
+    "": null,
+    "zero": null,
+    "0": null,
+    "one hundred": null,
+    "100": null,
+    "one dollar": null,
+    "go to four": null,
+    "to": null,
+    "minus two": null,
+    "-1": null,
+    "3.5": null,
+    "0.5": null,
+    "1:20": null,
+    "1/2": null,
+    "thirteen cats four": null
+  },
+  "sounds": [
+    {"case":"four separate sounds", "runs":[[12,0],[5,0.1],[17,0],[6,0.35],[20,0],[5,0.2],[14,0],[4,0.1]], "count":4},
+    {"case":"quiet background", "runs":[[100,0.004],[30,0.02],[30,0]], "count":0},
+    {"case":"one long sound", "runs":[[10,0],[900,0.08]], "count":1},
+    {"case":"short dip in a syllable", "runs":[[16,0.1],[3,0],[12,0.2],[50,0],[20,0.3]], "count":2},
+    {"case":"close echo", "runs":[[2,0.15],[7,0],[2,0.14],[7,0],[2,0.25]], "count":2},
+    {"case":"no release near threshold", "runs":[[4,0.1],[100,0.028],[5,0.13]], "count":1}
+  ]
+}
