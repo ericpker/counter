@@ -107,6 +107,7 @@ class CounterControls extends StatelessWidget {
         final subtract = FilledButton.tonalIcon(
           onPressed: onSubtract,
           style: FilledButton.styleFrom(
+            enableFeedback: !mic.active,
             minimumSize: const Size(162, 52),
             foregroundColor: colors.onSurface,
             backgroundColor: colors.surfaceContainer,
@@ -114,7 +115,11 @@ class CounterControls extends StatelessWidget {
           icon: const Icon(Icons.remove, size: 24),
           label: const Text('Subtract one'),
         );
-        final add = _CountButton(size: buttonSize, onPressed: onAdd);
+        final add = _CountButton(
+          size: buttonSize,
+          onPressed: onAdd,
+          feedback: !mic.active,
+        );
         return SingleChildScrollView(
           child: Center(
             child: SizedBox(
@@ -151,6 +156,9 @@ class CounterControls extends StatelessWidget {
                           ),
                           TextButton.icon(
                             onPressed: onReset,
+                            style: TextButton.styleFrom(
+                              enableFeedback: !mic.active,
+                            ),
                             icon: const Icon(Icons.restart_alt_rounded),
                             label: const Text('Reset'),
                           ),
@@ -160,6 +168,7 @@ class CounterControls extends StatelessWidget {
                         RetryNotice(
                           message: 'Count not saved.',
                           onRetry: onRetry!,
+                          feedback: !mic.active,
                         ),
                       if (wide)
                         Padding(
@@ -195,6 +204,7 @@ class CounterControls extends StatelessWidget {
                         ),
                       ],
                       SwitchListTile(
+                        enableFeedback: !mic.active,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(20),
                         ),
@@ -232,9 +242,14 @@ class CounterControls extends StatelessWidget {
 }
 
 class _CountButton extends StatelessWidget {
-  const _CountButton({required this.size, required this.onPressed});
+  const _CountButton({
+    required this.size,
+    required this.onPressed,
+    required this.feedback,
+  });
   final double size;
   final VoidCallback onPressed;
+  final bool feedback;
 
   @override
   Widget build(BuildContext context) {
@@ -250,6 +265,7 @@ class _CountButton extends StatelessWidget {
       child: FilledButton(
         onPressed: onPressed,
         style: FilledButton.styleFrom(
+          enableFeedback: feedback,
           shape: const CircleBorder(),
           backgroundColor: _orange,
           foregroundColor: _ink,
@@ -310,7 +326,13 @@ class _Mark extends StatelessWidget {
 }
 
 class RetryNotice extends StatelessWidget {
-  const RetryNotice({super.key, required this.message, required this.onRetry});
+  const RetryNotice({
+    super.key,
+    required this.message,
+    required this.onRetry,
+    this.feedback = true,
+  });
+  final bool feedback;
   final String message;
   final VoidCallback onRetry;
 
@@ -323,7 +345,11 @@ class RetryNotice extends StatelessWidget {
         message,
         style: TextStyle(color: Theme.of(context).colorScheme.error),
       ),
-      TextButton(onPressed: onRetry, child: const Text('Retry')),
+      TextButton(
+        style: TextButton.styleFrom(enableFeedback: feedback),
+        onPressed: onRetry,
+        child: const Text('Retry'),
+      ),
     ],
   );
 }

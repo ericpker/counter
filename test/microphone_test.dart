@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:ui' show Tristate;
 
 import 'package:counter/main.dart';
 import 'package:flutter/services.dart';
@@ -68,6 +69,49 @@ void main() {
     expect(find.text('Listening…'), findsOneWidget);
     return id;
   }
+
+  testWidgets('selected mode is announced on its labeled button', (
+    tester,
+  ) async {
+    await open(tester);
+    await tap(tester, 'Sounds');
+    final button = tester.getSemantics(find.text('Sounds'));
+    expect(button.label, 'Sounds');
+    expect(button.flagsCollection.isButton, isTrue);
+    expect(button.flagsCollection.isSelected, Tristate.isTrue);
+    await tap(tester, 'Speech');
+    expect(
+      tester.getSemantics(find.text('Sounds')).flagsCollection.isSelected,
+      Tristate.isFalse,
+    );
+  });
+
+  testWidgets(
+    'manual corrections during recording emit no system clicks or haptics',
+    (tester) async {
+      await open(tester);
+      await tap(tester, 'Sounds');
+      final feedback = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'SystemSound.play' ||
+              call.method == 'HapticFeedback.vibrate')
+            feedback.add(call.method);
+          return null;
+        },
+      );
+      await start(tester);
+      await tester.tap(find.byIcon(Icons.add));
+      await tester.pumpAndSettle();
+      await tap(tester, 'Subtract one');
+      await tap(tester, 'Stop');
+      expect(feedback, isEmpty);
+      await tester.tap(find.byIcon(Icons.add));
+      await tester.pumpAndSettle();
+      expect(feedback, contains('HapticFeedback.vibrate'));
+    },
+  );
 
   testWidgets('the user can reach Stop and Undo on a short display', (
     tester,

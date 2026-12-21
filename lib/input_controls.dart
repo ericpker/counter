@@ -109,6 +109,8 @@ class _InputControlsState extends State<InputControls> {
             key: _listen,
             onPressed: mic.toggle,
             style: FilledButton.styleFrom(
+              // A system click as the microphone starts can count as a burst.
+              enableFeedback: false,
               minimumSize: const Size(48, 50),
               backgroundColor: mic.active
                   ? const Color(0xffff692e)
@@ -133,16 +135,17 @@ class _InputControlsState extends State<InputControls> {
     final colors = Theme.of(context).colorScheme;
     final selected = mic.mode == mode;
     return Expanded(
-      child: Semantics(
-        selected: selected,
-        child: TextButton(
-          style: TextButton.styleFrom(
-            foregroundColor: selected ? colors.surface : colors.onSurface,
-            backgroundColor: selected ? colors.onSurface : null,
-            minimumSize: const Size(48, 48),
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-          ),
-          onPressed: () => mic.select(mode),
+      child: TextButton(
+        style: TextButton.styleFrom(
+          enableFeedback: !mic.active,
+          foregroundColor: selected ? colors.surface : colors.onSurface,
+          backgroundColor: selected ? colors.onSurface : null,
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        ),
+        onPressed: () => mic.select(mode),
+        child: Semantics(
+          selected: selected,
           child: Wrap(
             spacing: 5,
             alignment: WrapAlignment.center,
