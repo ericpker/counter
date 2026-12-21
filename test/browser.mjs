@@ -1,0 +1,250 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdir, readFile, realpath } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { chromium, firefox } from 'playwright';
+import '../tool/standalone.mjs';
+
+const root = await realpath('docs');
+const types = { html: 'text/html', svg: 'image/svg+xml', css: 'text/css', js: 'text/javascript' };
+const files = new Map();
+for (const name of ['index.html', 'icon.svg', 'counter.css', 'counter.js', 'inputs.js', 'microphone.js', 'meter.js']) {
+    const path = join(root, name);
+    assert.equal(await realpath(path), path, 'Unexpected symlink');
+    files.set('/counter/' + name, { body: await readFile(path), type: types[name.split('.').pop()] });
+}
+const server = createServer((req, res) => {
+    const file = files.get(req.url === '/counter/' ? '/counter/index.html' : req.url);
+    if (req.method !== 'GET' || !file) return res.writeHead(404).end();
+    res.writeHead(200, { 'Content-Type': file.type + '; charset=utf-8' }).end(file.body);
+});
+
+const mobile = { width: 390, height: 844 };
+async function preview(page, name) {
+    if (process.env.COUNTER_PREVIEWS) {
+        await mkdir('build/previews', { recursive: true });
+        await page.screenshot({ path: 'build/previews/web-' + name + '.png', fullPage: true });
+    }
+}
+
+async function checkCounter(page, url) {
+    await page.goto(url);
+    await page.waitForSelector('#add:enabled');
+    assert.ok(await page.evaluate(async () => {
+        const icon = new Image();
+        icon.src = document.querySelector('link[rel=icon]').href;
+        await icon.decode();
+        return icon.naturalWidth > 0;
+    }));
+    const add = page.getByRole('button', { name: 'Add one' });
+    const total = async n => assert.equal(await page.textContent('#total'), String(n));
+    await total(0);
+    assert.ok(await page.isDisabled('#subtract'));
+    assert.ok(await page.isDisabled('#reset'));
+    await preview(page, 'start');
+    await add.tap();
+    await add.tap();
+    await total(2);
+    await page.tap('#subtract');
+    await total(1);
+    await add.focus();
+    for (const key of ['Space', 'Enter']) {
+        await page.keyboard.down(key);
+        await page.keyboard.down(key);
+        await page.keyboard.up(key);
+    }
+    await total(3);
+    await page.reload();
+    await page.waitForSelector('#add:enabled');
+    await total(3);
+    await page.click('#reset');
+    await page.keyboard.press('Escape');
+    await total(3);
+    await page.click('#reset');
+    await page.click('dialog [value=cancel]');
+    await total(3);
+    await page.click('#reset');
+    await page.click('dialog [value=reset]');
+    await page.waitForSelector('#subtract:disabled');
+    await total(0);
+    await page.evaluate(() => { for (let i = 0; i < 42; i++) document.querySelector('#add').click(); });
+    await total(42);
+    await preview(page, 'count');
+    for (const [width, height] of [[1280, 870], [780, 360], [320, 568]]) {
+        await page.setViewportSize({ width, height });
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await preview(page, String(width));
+    }
+    await page.setViewportSize(mobile);
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await preview(page, 'night');
+    await page.emulateMedia({ colorScheme: 'light' });
+}
+
+// Use actual browser Web Audio routing and a synthetic input stream, never a real microphone.
+function installTestInputs() {
+    window.calls = 0;
+    window.requests = [];
+    window.tracks = [];
+    window.fakeGet = 'ready';
+    const get = async () => {
+        window.calls++;
+        if (window.fakeGet === 'deny') throw new DOMException('denied', 'NotAllowedError');
+        const audio = new AudioContext();
+        const output = audio.createMediaStreamDestination();
+        const track = output.stream.getAudioTracks()[0];
+        window.tracks.push(track);
+        window.testAudio = audio;
+        window.bursts = () => {
+            const source = audio.createBufferSource();
+            const buffer = audio.createBuffer(1, audio.sampleRate * 1.6, audio.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < data.length; i++) {
+                const t = i / audio.sampleRate;
+                if (t >= .25 && t < 1.45 && (t - .25) % .3 < .12) {
+                    data[i] = Math.sin(2 * Math.PI * 440 * t) * .4;
+                }
+            }
+            source.buffer = buffer;
+            source.connect(output);
+            source.start();
+            return new Promise(resolve => { source.onended = resolve; });
+        };
+        if (window.fakeGet === 'delay') {
+            await new Promise(resolve => { window.resolveMic = resolve; });
+        }
+        return output.stream;
+    };
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: get } });
+    class Speech {
+        start() {
+            window.requests.push(this);
+            this.onstart();
+        }
+        send(text, isFinal = true) {
+            this.onresult({ results: [{ 0: { transcript: text }, isFinal }] });
+        }
+        abort() {
+            this.aborted = true;
+            this.onend();
+        }
+    }
+    Object.defineProperty(window, 'SpeechRecognition', { value: Speech });
+}
+
+async function checkListening(page, url) {
+    await page.addInitScript(installTestInputs);
+    await page.goto(url);
+    const mode = name => page.click('[data-mode=' + name + ']');
+    const listen = () => page.click('#listen');
+    const total = async n => assert.equal(await page.textContent('#total'), String(n));
+    await mode('sounds');
+    assert.equal(await page.evaluate(() => window.calls), 0);
+    await listen();
+    await page.waitForSelector('#level:visible');
+    await preview(page, 'listening');
+    await page.evaluate(() => window.bursts());
+    await page.waitForFunction(() => document.querySelector('#total').textContent === '4');
+    await total(4);
+    await listen();
+    assert.equal(await page.evaluate(() => window.tracks[0].readyState), 'ended');
+    await page.evaluate(() => { window.testAudio.close(); window.fakeGet = 'delay'; });
+    await listen();
+    await page.waitForFunction(() => window.resolveMic);
+    await mode('speech');
+    await page.evaluate(() => window.resolveMic());
+    await page.waitForFunction(() => window.tracks.at(-1).readyState === 'ended');
+    await page.evaluate(() => window.testAudio.close());
+    await preview(page, 'speech');
+    assert.equal(await page.evaluate(() => window.requests.length), 0);
+    assert.match(await page.textContent('#guide'), /may send audio/);
+    await page.click('#add');
+    await listen();
+    await page.evaluate(() => window.requests[0].send('nine', false));
+    await total(5);
+    await page.evaluate(() => window.requests[0].send('one two three four'));
+    await total(4);
+    await page.click('#undo');
+    await total(5);
+    await listen();
+    await page.click('#add');
+    await page.evaluate(() => window.requests[1].send('eight'));
+    await total(6);
+    await listen();
+    await page.evaluate(() => window.requests[2].send('twenty one'));
+    await total(21);
+    await listen();
+    await page.evaluate(() => window.requests[3].send('hello'));
+    await total(21);
+    await listen();
+    await page.click('#reset');
+    await page.evaluate(() => window.requests[4].send('nine'));
+    await page.click('dialog [value=cancel]');
+    await total(21);
+    await listen();
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    await page.evaluate(() => window.requests.at(-1).send('one'));
+    assert.ok(await page.evaluate(() => window.requests.every(r => r.aborted)));
+    await total(21);
+    await mode('sounds');
+    await page.evaluate(() => { window.fakeGet = 'deny'; });
+    await listen();
+    await page.waitForFunction(() => document.querySelector('#status').textContent.includes('Allow'));
+    await total(21);
+    await page.evaluate(() => { window.fakeGet = 'ready'; });
+    await listen();
+    await page.waitForSelector('#level:visible');
+    await page.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { value: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+    });
+    assert.equal(await page.evaluate(() => window.tracks.at(-1).readyState), 'ended');
+    await page.evaluate(() => window.testAudio.close());
+}
+
+async function checkFallback(page, url) {
+    await page.addInitScript(() => {
+        Object.defineProperty(window, 'SpeechRecognition', { value: undefined });
+        Object.defineProperty(window, 'webkitSpeechRecognition', { value: undefined });
+        Object.defineProperty(window, 'localStorage', { get() { throw Error('test'); } });
+    });
+    await page.goto(url);
+    await page.click('[data-mode=speech]');
+    assert.ok(await page.isHidden('#listen'));
+    assert.match(await page.textContent('#guide'), /no speech recognition/);
+    assert.ok(await page.isVisible('#storage'));
+    await page.tap('#add');
+    assert.equal(await page.textContent('#total'), '1');
+}
+
+let browser;
+try {
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const rootUrl = 'http://127.0.0.1:' + server.address().port + '/counter/';
+    const standalone = pathToFileURL(resolve('build/Counter.html')).href;
+    browser = process.argv.includes('--firefox') ? await firefox.launch()
+        : await chromium.launch({ channel: 'chrome', chromiumSandbox: true });
+    for (const [check, url] of [[checkCounter, rootUrl], [checkFallback, rootUrl],
+        [checkListening, rootUrl], [checkCounter, standalone], [checkListening, standalone]]) {
+        const page = await browser.newPage({ viewport: mobile, hasTouch: true, reducedMotion: 'reduce' });
+        page.setDefaultTimeout(7000);
+        const errors = [];
+        page.on('pageerror', e => errors.push(e.message));
+        try {
+            await check(page, url);
+            assert.deepEqual(errors, []);
+            console.log(check.name, url === standalone ? 'single file' : 'served site', 'passed');
+        } catch (error) {
+            console.error(check.name, errors, await page.textContent('body'));
+            throw error;
+        } finally {
+            await page.close();
+        }
+    }
+} finally {
+    await browser?.close();
+    server.close();
+}
