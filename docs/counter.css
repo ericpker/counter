@@ -138,7 +138,7 @@ output {
 #status:not(:empty) { font-weight: 650; margin-top: .4rem; }
 #undo { color: var(--rust); text-decoration: underline; }
 #level { width: 5rem; height: 1rem; margin-top: .4rem; }
-#listen { white-space: nowrap; }
+#listen { min-width: 11rem; white-space: nowrap; }
 #listen[data-active] { background: var(--orange); color: #23201d; }
 dialog {
     color: inherit;
@@ -151,7 +151,7 @@ dialog {
 dialog::backdrop { background: rgb(24 19 12 / 45%); }
 form p { margin: .7rem 0 1.5rem; }
 form div { justify-content: end; }
-@media (width >= 45rem) and (orientation: landscape), (width >= 56rem) {
+@media (width >= 34rem) and (orientation: landscape), (width >= 56rem) {
     main { width: min(100%, 59rem); min-height: min(100svh, 63rem); padding: 2rem 3rem; gap: 2rem; }
     header { padding-bottom: 1rem; border-bottom: 1px solid var(--edge); }
     h1 { font-size: 1.7rem; }
@@ -175,6 +175,9 @@ form div { justify-content: end; }
     .face { gap: .6rem; }
     #subtract { min-height: 44px; }
 }
+@media (height < 900px) {
+    .feedback { min-height: 52px; }
+}
 @media (height < 700px) and (orientation: portrait) {
     main { padding-block: .75rem; gap: .8rem; }
     .face { gap: .75rem; }
@@ -185,6 +188,9 @@ form div { justify-content: end; }
     main:has(#mic:not([hidden])) .face { gap: .75rem; }
     main:has(#mic:not([hidden])) #add { width: min(65%, 25svh); }
     main:has(#mic:not([hidden])) output { font-size: min(14svh, 142cqi / var(--digits, 1)); }
+}
+@media (height < 720px) and (orientation: portrait) {
+    main:has(#mic:not([hidden])) #add { width: min(60%, 20svh); }
 }
 @media (width < 385px) {
     main { padding-inline: .8rem; }

@@ -204,6 +204,36 @@ async function checkListening(page, url) {
     await page.evaluate(() => window.testAudio.close());
 }
 
+async function checkSmallScreens(page, url) {
+    await page.addInitScript(installTestInputs);
+    const inView = async selector => {
+        const box = await page.locator(selector).boundingBox();
+        assert.ok(box && box.y >= -1 && box.y + box.height <= page.viewportSize().height + 1,
+            selector + ' is outside the viewport ' + JSON.stringify(box));
+    };
+    for (const [width, height] of [[360, 640], [320, 568], [568, 320], [780, 360], [390, 844]]) {
+        await page.setViewportSize({ width, height });
+        await page.goto(url);
+        await page.click('[data-mode=speech]');
+        await inView('#listen');
+        await page.click('#listen');
+        await inView('#listen');
+        await page.evaluate(() => window.requests[0].send('four'));
+        await inView('#undo');
+        await inView('#listen');
+        await page.click('#undo');
+        await page.click('[data-mode=sounds]');
+        await page.evaluate(() => { window.fakeGet = 'delay'; });
+        await page.click('#listen');
+        await inView('#listen');
+        await page.waitForFunction(() => window.resolveMic);
+        await page.click('#listen');
+        await page.evaluate(() => window.resolveMic());
+        await page.waitForFunction(() => window.tracks.at(-1).readyState === 'ended');
+        await page.evaluate(() => window.testAudio.close());
+    }
+}
+
 async function checkFallback(page, url) {
     await page.addInitScript(() => {
         Object.defineProperty(window, 'SpeechRecognition', { value: undefined });
@@ -227,7 +257,7 @@ try {
     const standalone = pathToFileURL(resolve('build/Counter.html')).href;
     browser = process.argv.includes('--firefox') ? await firefox.launch()
         : await chromium.launch({ channel: 'chrome', chromiumSandbox: true });
-    for (const [check, url] of [[checkCounter, rootUrl], [checkFallback, rootUrl],
+    for (const [check, url] of [[checkSmallScreens, rootUrl], [checkCounter, rootUrl], [checkFallback, rootUrl],
         [checkListening, rootUrl], [checkCounter, standalone], [checkListening, standalone]]) {
         const page = await browser.newPage({ viewport: mobile, hasTouch: true, reducedMotion: 'reduce' });
         page.setDefaultTimeout(7000);
