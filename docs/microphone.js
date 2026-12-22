@@ -18,10 +18,12 @@ export const micBlocked = 'Mic blocked. ' + micHelp();
 
 export function unavailable(mode) {
     if (!window.isSecureContext) return 'Microphone use requires HTTPS or localhost.';
-    if (mode === 'sounds' && !navigator.mediaDevices?.getUserMedia) {
+    const worklet = mode === 'sounds' || mode === 'stream';
+    if (worklet && !navigator.mediaDevices?.getUserMedia) {
         return 'This browser cannot request a microphone here. Open the live website or use Tap.';
     }
-    if (mode === 'sounds' && (!Audio || !window.AudioWorkletNode)) {
+    if (worklet && (!Audio || !window.AudioWorkletNode)) {
+        if (mode === 'stream') return 'Hands-free unavailable here. Try Record or type a count.';
         return 'This browser cannot process sound levels. Try Tap or the Android app.';
     }
     if (mode === 'speech' && !Recognition) {
@@ -95,20 +97,36 @@ export class Microphone {
         this.timer = setTimeout(() => this.finish('Audio did not start. Retry or use Tap.'), 8000);
     }
 
-    async sounds() {
+    // Resume during the gesture. Some browsers wait for permission, so never
+    // wait for this promise before requesting the microphone.
+    prepareAudio() {
         const context = this.context = new Audio();
-        // Start both from the button press. Audio startup can wait on mic permission.
-        await Promise.all([this.requestMicrophone(), context.resume()]);
+        this.running = context.resume().catch(() => this.finish('Could not start audio. Try again.'));
+        return context.sampleRate;
+    }
+
+    async openWorklet(name, url) {
+        if (!this.context) this.prepareAudio();
+        const context = this.context;
+        await Promise.all([this.requestMicrophone(), this.running]);
         if (this.closed) return;
-        await context.audioWorklet.addModule(new URL('meter.js', import.meta.url));
+        await context.audioWorklet.addModule(url);
         if (this.closed) return;
         clearTimeout(this.timer);
         if (context.state !== 'running') return this.finish('Listening interrupted.');
         context.onstatechange = () => {
             if (context.state !== 'running') this.finish('Listening interrupted.');
         };
-        const node = this.node = new AudioWorkletNode(context, 'counter-level');
+        const node = this.node = new AudioWorkletNode(context, name);
         node.onprocessorerror = () => this.finish('Listening interrupted.');
+        context.createMediaStreamSource(this.stream).connect(node);
+        node.connect(context.destination); // Both processors leave their output silent.
+        return node;
+    }
+
+    async sounds() {
+        const node = await this.openWorklet('counter-level', new URL('meter.js', import.meta.url));
+        if (this.closed || !node) return;
         const gate = new SoundGate();
         let frames = 0;
         node.port.onmessage = ({ data }) => {
@@ -116,8 +134,6 @@ export class Microphone {
             if (gate.accept(data)) this.callbacks.hit();
             if (++frames % 5 === 0) this.callbacks.level(Math.min(1, data * 10));
         };
-        context.createMediaStreamSource(this.stream).connect(node);
-        node.connect(context.destination); // The processor leaves its output silent.
         this.callbacks.ready();
     }
 
