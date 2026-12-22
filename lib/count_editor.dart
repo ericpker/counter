@@ -11,11 +11,13 @@ class CountDialog extends StatelessWidget {
     required this.title,
     required this.content,
     this.action,
+    this.alignment,
   });
 
   final String title;
   final Widget content;
   final Widget? action;
+  final Alignment? alignment;
 
   @override
   Widget build(BuildContext context) {
@@ -26,6 +28,7 @@ class CountDialog extends StatelessWidget {
         context: context,
         removeBottom: true,
         child: AlertDialog(
+          alignment: alignment,
           scrollable: true,
           insetPadding: const EdgeInsets.symmetric(
             horizontal: 24,

@@ -342,18 +342,49 @@ void main() {
     },
   );
 
-  testWidgets('Stop stays put while the preview and partial guesses update', (
-    tester,
-  ) async {
-    await open(tester);
-    final id = await start(tester);
-    final stop = find.text('Stop');
-    final initial = tester.getCenter(stop);
-    await hear(tester, id, 'add ten');
-    await hear(tester, id, 'add another six', partial: true);
-    expect(tester.getCenter(stop), initial);
-    await tap(tester, 'Cancel');
-  });
+  for (final (size, scale) in [
+    (const Size(320, 568), 1.0),
+    (const Size(390, 844), 1.5),
+    (const Size(844, 390), 1.0),
+  ]) {
+    testWidgets(
+      'Stop stays put through warnings and partial guesses at $size × $scale',
+      (tester) async {
+        await open(tester);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        final id = await start(tester);
+        final stop = find.text('Stop');
+        final initial = tester.getCenter(stop);
+        await hear(tester, id, 'add ten');
+        await hear(tester, id, 'add another six', partial: true);
+        expect(tester.getCenter(stop), initial);
+        await tap(tester, 'Cancel');
+
+        final next = await start(tester);
+        await hear(
+          tester,
+          next,
+          'thirty one thirty two thirty three thirty four thirty five thirty six thirty seven thirty nine',
+        );
+        expect(tester.getCenter(stop), initial);
+        await hear(
+          tester,
+          next,
+          'forty forty one forty two forty three forty four forty five forty six',
+          partial: true,
+        );
+        expect(tester.getCenter(stop), initial);
+        await tester.tapAt(initial);
+        await tester.pumpAndSettle();
+        expect(calls.last.method, 'finish');
+        expect(calls.last.arguments, next);
+        await tap(tester, 'Cancel');
+      },
+    );
+  }
 
   testWidgets('long sessions leave correction and confirmation within reach', (
     tester,

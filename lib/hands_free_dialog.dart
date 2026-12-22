@@ -47,6 +47,8 @@ class _HandsFreeDialogState extends State<HandsFreeDialog> {
           _ => null,
         };
         return CountDialog(
+          // Growth must move the top edge, keeping Stop under the same finger.
+          alignment: Alignment.bottomCenter,
           title: 'Hands-free',
           action: action,
           content: Column(
@@ -105,9 +107,13 @@ class _Preview extends StatelessWidget {
         '${stream.seconds ~/ 60}:${(stream.seconds % 60).toString().padLeft(2, '0')}';
     final reading = stream.preview;
     final theme = Theme.of(context);
-    // Reserve room for the words as they arrive so Stop stays in place.
+    // Keep a fixed width on tablets and in landscape as words arrive.
     return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 360, minHeight: 228),
+      constraints: const BoxConstraints(
+        minWidth: 360,
+        maxWidth: 360,
+        minHeight: 228,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
