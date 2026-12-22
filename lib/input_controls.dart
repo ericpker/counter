@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'count_editor.dart';
 import 'microphone.dart';
+import 'recording_dialog.dart';
 import 'speech_settings.dart';
 
 class InputControls extends StatefulWidget {
@@ -58,6 +59,7 @@ class _InputControlsState extends State<InputControls> {
     _layout = layout;
     final colors = Theme.of(context).colorScheme;
     final speech = mic.mode == InputMode.speech;
+    final example = mic.step == 10 ? '“ten, twenty, thirty”' : 'a total';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -91,13 +93,25 @@ class _InputControlsState extends State<InputControls> {
           const SizedBox(height: 12),
           Text(
             speech
-                ? 'Say a total or “add ten”. Start listening may send audio to a speech service.'
+                ? 'Say $example or “add six”. Use Record for pauses. Start listening may send audio to a speech service.'
                 : 'Each distinct sound adds ${mic.step}. Pause briefly between sounds. Audio stays on this device.',
           ),
           if (speech)
             Wrap(
               spacing: 8,
               children: [
+                FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(enableFeedback: false),
+                  onPressed: () {
+                    mic.stop();
+                    showDialog<void>(
+                      context: context,
+                      builder: (_) => RecordingDialog(mic: mic),
+                    );
+                  },
+                  icon: const Icon(Icons.fiber_manual_record, size: 16),
+                  label: const Text('Record'),
+                ),
                 TextButton.icon(
                   onPressed: () => _edit(mic.transcript),
                   icon: Icon(
@@ -131,7 +145,11 @@ class _InputControlsState extends State<InputControls> {
                     for (final value in [reading.last, ?reading.alternative])
                       OutlinedButton(
                         onPressed: () => mic.confirm(reading, value),
-                        child: Text('Use $value'),
+                        child: Text(
+                          reading.warning == null
+                              ? 'Set to $value'
+                              : 'Use $value',
+                        ),
                       ),
                   if (mic.transcript != null && !mic.canUndo)
                     TextButton(

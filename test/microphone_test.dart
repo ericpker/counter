@@ -283,7 +283,7 @@ void main() {
       await event(tester, await start(tester), 'speech', 'ten twenty thirty');
       expect(saved, 0);
       expect(find.textContaining('ten twenty thirty'), findsOneWidget);
-      await tap(tester, 'Use 30');
+      await tap(tester, 'Set to 30');
       expect(saved, 30);
       await event(tester, await start(tester), 'speech', 'fifty');
       expect(find.textContaining('expected 40'), findsOneWidget);
@@ -292,8 +292,9 @@ void main() {
       await event(tester, await start(tester), 'speech', 'add another ten');
       expect(saved, 30);
       expect(find.textContaining('30 + 10 = 40'), findsOneWidget);
-      await tap(tester, 'Use 40');
+      await tap(tester, 'Set to 40');
       expect(saved, 40);
+      await tap(tester, 'Tens');
       await tap(tester, 'Undo');
       expect(saved, 30);
     },

@@ -42,18 +42,29 @@ class _CountEditorState extends State<CountEditor> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.original case final original?) ...[
-          Text(
-            original.isEmpty ? 'No speech recognized.' : 'Heard “$original”',
+        if (widget.original case final original?)
+          ValueListenableBuilder(
+            valueListenable: _draft,
+            builder: (_, draft, _) {
+              if (original.isNotEmpty && original == draft.text) {
+                return const SizedBox.shrink();
+              }
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  original.isEmpty
+                      ? 'No speech recognized.'
+                      : 'Heard “$original”',
+                ),
+              );
+            },
           ),
-          const SizedBox(height: 12),
-        ],
         TextField(
           controller: _draft,
-          decoration: const InputDecoration(
-            labelText: 'Count or correction',
+          decoration: InputDecoration(
+            labelText: widget.original == null ? 'Count' : 'Edit transcript',
             hintText: '10, add 10, add 6',
-            border: OutlineInputBorder(),
+            border: const OutlineInputBorder(),
           ),
           minLines: 1,
           maxLines: 4,

@@ -37,6 +37,38 @@ void main() {
       const MethodChannel('counter/speech-settings'),
       (call) async => call.method == 'check' ? 'available' : null,
     );
+    const recording = MethodChannel('counter/recording');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    int? clip;
+    messenger.setMockMethodCallHandler(recording, (call) async {
+      switch (call.method) {
+        case 'start':
+          clip = call.arguments as int;
+          return true;
+        case 'status':
+          return true;
+        case 'read':
+          return 'ten add another ten add six';
+        default:
+          return null;
+      }
+    });
+    Future<void> event(String name, Object? data) async {
+      await messenger.handlePlatformMessage(
+        recording.name,
+        recording.codec.encodeMethodCall(MethodCall(name, data)),
+        (_) {},
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tap(String text) async {
+      final target = find.text(text);
+      await tester.ensureVisible(target);
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
     final key = GlobalKey();
     Future<void> capture(String name) async {
       await tester.pumpAndSettle();
@@ -81,8 +113,25 @@ void main() {
     await capture('speech-settings');
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Tap'));
-    await tester.pumpAndSettle();
+    await tap('Tens');
+    await capture('tens');
+    await tap('Record');
+    await event('ready', clip);
+    await tester.pump(const Duration(seconds: 12));
+    await capture('record');
+    await tap('Stop');
+    await event('recorded', {'id': clip, 'ms': 12500});
+    await capture('preview');
+    await tester.enterText(
+      find.byType(TextField),
+      'ten add another ten add seven',
+    );
+    await capture('edit');
+    await tap('Set to 27');
+    await capture('confirmed');
+    await tap('Undo');
+    await tap('Ones');
+    await tap('Tap');
     tester.view.physicalSize = const Size(780, 360);
     await capture('landscape');
   });

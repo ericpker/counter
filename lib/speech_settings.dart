@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'recording_model.dart';
+
 class SpeechSettings extends StatefulWidget {
   const SpeechSettings({super.key});
 
@@ -83,7 +85,10 @@ class _SpeechSettingsState extends State<SpeechSettings> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('English (US)', style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            'Start listening · English (US)',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           const SizedBox(height: 8),
           Semantics(key: _status, liveRegion: true, child: Text(message)),
           if (_state == 'available') ...[
@@ -102,6 +107,13 @@ class _SpeechSettingsState extends State<SpeechSettings> {
             onPressed: _state == null ? null : () => _run('open'),
             child: const Text('Android voice settings'),
           ),
+          const Divider(height: 32),
+          Text('Record', style: Theme.of(context).textTheme.titleMedium),
+          const Text(
+            'Counter can read recorded counts locally with a separate model. Audio stays on this phone.',
+          ),
+          const SizedBox(height: 12),
+          const RecordingModel(),
         ],
       ),
       actions: [

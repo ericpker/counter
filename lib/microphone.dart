@@ -38,8 +38,7 @@ class Microphone extends ChangeNotifier {
 
   void countBy(int value) {
     if (step == value) return;
-    _stop();
-    _previous = null;
+    _stop(canUndo ? 'Set to ${read()}.' : '');
     _sequence.step = value;
     notifyListeners();
   }
@@ -158,7 +157,7 @@ class Microphone extends ChangeNotifier {
 
   void stop() {
     if (active || _transcript != null) {
-      _stop();
+      _stop(canUndo ? 'Set to ${read()}.' : '');
       notifyListeners();
     }
   }
@@ -190,7 +189,6 @@ class Microphone extends ChangeNotifier {
       return false;
     _pending = null;
     _transcript = null;
-    _previous = null;
     _commit(reading, value);
     return true;
   }
