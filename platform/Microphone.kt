@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.SpeechRecognizer
+import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
 
@@ -56,7 +57,7 @@ internal class Microphone(
                         start(streamId, "record", words))
                 }
                 "finish" -> {
-                    if (session?.started == true) session.finishing = true
+                    if (session?.started == true) session.stopCapture()
                     else session?.finish("end", "interrupted")
                     result.success(null)
                 }
@@ -119,8 +120,9 @@ internal class Microphone(
         val id: Int, val mode: String, private val streamWords: List<String>?,
     ) : RecognitionListener {
         var started = false
-        @Volatile var finishing = false
+        @Volatile private var finishing = false
         @Volatile private var closed = false
+        private var keptScreenOn = false
         private var recognizer: SpeechRecognizer? = null
         private val timeout = Runnable { finish("end", "unheard") }
 
@@ -167,7 +169,23 @@ internal class Microphone(
         }
 
         private fun recordReady() {
-            main.post { if (!closed) recordChannel.invokeMethod("ready", id) }
+            main.post {
+                if (closed || finishing) return@post
+                if (streamWords != null && activity.window.attributes.flags and FLAG_KEEP_SCREEN_ON == 0) {
+                    activity.window.addFlags(FLAG_KEEP_SCREEN_ON)
+                    keptScreenOn = true
+                }
+                recordChannel.invokeMethod("ready", id)
+            }
+        }
+
+        // Release our flag on Stop, even while the last words are still being read.
+        fun stopCapture() {
+            finishing = true
+            if (keptScreenOn) {
+                activity.window.clearFlags(FLAG_KEEP_SCREEN_ON)
+                keptScreenOn = false
+            }
         }
 
         private fun captureStream(emit: (ShortArray) -> Unit) = worker.submit {
@@ -207,6 +225,7 @@ internal class Microphone(
         fun close() {
             if (closed) return
             closed = true
+            stopCapture()
             current = null
             main.removeCallbacks(timeout)
             recognizer?.destroy()
