@@ -44,7 +44,7 @@ For typed counts, separate numbers with spaces or a comma and space. Use `1,234`
 ### Record or open audio
 
 1. Choose **Speech → Record**, count at your own pace, then press **Stop**. Recording continues through silence for up to **90 seconds**. On the web, **Open file** also accepts audio up to 90 seconds and 5 MB without mic access.
-2. Press **Play** or use the browser’s audio controls. For a manual count, choose **Type instead**. For local transcription, choose **Download and read** on first use. Counter automatically reads later clips when the model is available.
+2. Press **Play** or use the browser’s audio controls. Before downloading a model, choose **Type instead** to enter the count by hand or **Download and read** for local transcription. Counter automatically reads later clips when the model is available.
 3. Check the transcript and proposed total. Edit the words directly or replace them with the intended number. The original words are available for comparison as you edit. Tap **Set to** or choose a suggested correction. **Undo** restores the earlier total.
 
 In the app, the clip stays in memory until you dismiss it, accept a result or record again. On the web, tap **Save recording** before closing if you want to keep a copy. The browser chooses the format. Try WAV if another device cannot play it. Counter keeps no transcript history.

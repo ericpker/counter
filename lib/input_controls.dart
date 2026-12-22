@@ -24,16 +24,9 @@ class _InputControlsState extends State<InputControls> {
     if (mic.active) mic.stop();
     showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: Text(original == null ? 'Type a count' : 'Check the count'),
+      builder: (_) => CountDialog(
+        title: original == null ? 'Type a count' : 'Check the count',
         content: CountEditor(mic: mic, original: original),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-        ],
       ),
     );
   }

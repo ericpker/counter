@@ -185,9 +185,8 @@ class _RecordingDialogState extends State<RecordingDialog> {
       onPopInvokedWithResult: (popped, _) {
         if (popped) _discard();
       },
-      child: AlertDialog(
-        scrollable: true,
-        title: const Text('Audio count'),
+      child: CountDialog(
+        title: 'Audio count',
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -200,12 +199,6 @@ class _RecordingDialogState extends State<RecordingDialog> {
               const SizedBox(height: 10),
               const Text(
                 'Pause as needed. Audio stays on this phone until you close this window.',
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                style: FilledButton.styleFrom(enableFeedback: false),
-                onPressed: _stage == _Stage.recording ? _finish : null,
-                child: const Text('Stop'),
               ),
             ] else ...[
               const SizedBox(height: 10),
@@ -246,13 +239,13 @@ class _RecordingDialogState extends State<RecordingDialog> {
             ],
           ],
         ),
-        actions: [
-          TextButton(
-            style: TextButton.styleFrom(enableFeedback: false),
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-        ],
+        action: _capturing
+            ? FilledButton(
+                style: FilledButton.styleFrom(enableFeedback: false),
+                onPressed: _stage == _Stage.recording ? _finish : null,
+                child: const Text('Stop'),
+              )
+            : null,
       ),
     );
   }

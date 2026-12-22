@@ -91,6 +91,51 @@ void main() {
   }
 
   testWidgets(
+    'Stop and Cancel remain tappable at large text sizes after rotation',
+    (tester) async {
+      await open(tester);
+      final id = await record(tester);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final size in [const Size(320, 520), const Size(568, 320)]) {
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Stop').hitTestable(),
+          findsOneWidget,
+          reason: '$size',
+        );
+        expect(find.text('Cancel').hitTestable(), findsOneWidget);
+      }
+      await tester.tap(find.text('Stop'));
+      await tester.pumpAndSettle();
+      expect(calls.last.method, 'finish');
+      expect(calls.last.arguments, id);
+      await tap(tester, 'Cancel');
+    },
+  );
+
+  testWidgets('clip edits survive rotation while the keyboard changes height', (
+    tester,
+  ) async {
+    await open(tester);
+    installed = true;
+    await done(tester, await record(tester));
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.view.physicalSize = const Size(320, 520);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+    await tester.enterText(find.byType(TextField), '10 add 10 add 7');
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(720, 360);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 180);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tap(tester, 'Set to 27');
+    expect(saved, 27);
+  });
+
+  testWidgets(
     'the whole recording can be replayed, read locally and reviewed before applying once',
     (tester) async {
       await open(tester);

@@ -2,6 +2,51 @@ import 'package:material_ui/material_ui.dart';
 
 import 'microphone.dart';
 
+/// Keep recording controls outside the scrollable instructions. Use the
+/// current keyboard inset immediately so an old portrait inset cannot squeeze
+/// the footer off a landscape screen while the keyboard is resizing.
+class CountDialog extends StatelessWidget {
+  const CountDialog({
+    super.key,
+    required this.title,
+    required this.content,
+    this.action,
+  });
+
+  final String title;
+  final Widget content;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: MediaQuery.removeViewInsets(
+        context: context,
+        removeBottom: true,
+        child: AlertDialog(
+          scrollable: true,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: 12,
+          ),
+          title: Text(title),
+          content: content,
+          actions: [
+            TextButton(
+              style: TextButton.styleFrom(enableFeedback: false),
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            ?action,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Shared by typed counts, live recognition and recorded audio. The original
 /// phrase stays available while corrections are made to a separate draft.
 class CountEditor extends StatefulWidget {
