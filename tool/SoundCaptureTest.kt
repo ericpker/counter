@@ -3,6 +3,7 @@ package dev.ericpker.counter
 import android.media.AudioRecord
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class SoundCaptureTest {
@@ -52,5 +53,33 @@ class SoundCaptureTest {
             doubleArrayOf(0.0, 0.5, 0.0, 1.0, 32767.0 / 32768.0),
             SoundCapture.levels(samples), 1e-10
         )
+    }
+
+    @Test
+    fun retainQuietAndPartialFramesUpToStop() {
+        var reads = 0
+        val result = SoundCapture.clip({ reads < 3 }) { samples, _, _, mode ->
+            assertEquals(AudioRecord.READ_NON_BLOCKING, mode)
+            when (++reads) {
+                1 -> { samples[0] = 25; 1 }
+                2 -> 0
+                else -> { samples[0] = 0; samples[1] = 33; 2 }
+            }
+        }
+        assertArrayEquals(shortArrayOf(25, 0, 33), result)
+    }
+
+    @Test
+    fun clipStopsAtNinetySecondsEvenWithoutPauses() {
+        val result = SoundCapture.clip({ true }) { _, _, size, _ -> size }
+        assertEquals(90 * 16000, result.size)
+    }
+
+    @Test
+    fun brokenRecorderCannotOfferAPartialClip() {
+        var reads = 0
+        assertThrows(IllegalStateException::class.java) {
+            SoundCapture.clip({ true }) { _, _, _, _ -> if (++reads == 1) 13 else -1 }
+        }
     }
 }

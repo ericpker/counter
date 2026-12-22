@@ -15,6 +15,7 @@ import java.util.concurrent.Executors
 internal class Microphone(
     private val activity: Activity,
     private val channel: MethodChannel,
+    private val recordChannel: MethodChannel,
     private val foreground: () -> Boolean,
 ) {
     companion object {
@@ -23,6 +24,7 @@ internal class Microphone(
 
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
+    private val recordings = Recordings(recordChannel, RecordingModel(activity.noBackupFilesDir), foreground)
     private var current: Session? = null
     private var requesting = false
 
@@ -36,16 +38,35 @@ internal class Microphone(
                         start(id, mode))
                 }
                 "stop" -> {
-                    if (current?.id == call.arguments) current?.close()
+                    if (current?.mode != "record" && current?.id == call.arguments) current?.close()
                     result.success(null)
                 }
                 else -> result.notImplemented()
+            }
+        }
+        recordChannel.setMethodCallHandler { call, result ->
+            val id = call.arguments as? Int
+            val session = current?.takeIf { it.mode == "record" && it.id == id }
+            when (call.method) {
+                "start" -> result.success(id != null && start(id, "record"))
+                "finish" -> {
+                    if (session?.started == true) session.finishing = true
+                    else session?.finish("end", "interrupted")
+                    result.success(null)
+                }
+                "discard" -> {
+                    session?.close()
+                    if (id != null) recordings.discard(id)
+                    result.success(null)
+                }
+                else -> recordings.handle(call, result)
             }
         }
     }
 
     private fun start(id: Int, mode: String): Boolean {
         if (requesting || current != null || !foreground()) return false
+        recordings.discard()
         val session = Session(id, mode)
         current = session
         if (activity.checkSelfPermission(RECORD_AUDIO) == PERMISSION_GRANTED) {
@@ -76,28 +97,32 @@ internal class Microphone(
     // A permission dialog can take focus before capture has begun. Leaving the
     // activity entirely also cancels a pending grant, so returning never arms it.
     fun interrupt(leaving: Boolean = false) {
+        recordings.interrupt()
         val session = current ?: return
         if (session.started || leaving) session.finish("end", "interrupted")
     }
 
     fun dispose() {
         current?.close()
+        recordings.dispose()
         channel.setMethodCallHandler(null)
         worker.shutdown()
     }
 
     private inner class Session(val id: Int, val mode: String) : RecognitionListener {
         var started = false
+        @Volatile var finishing = false
         @Volatile private var closed = false
         private var recognizer: SpeechRecognizer? = null
         private val timeout = Runnable { finish("end", "unheard") }
 
         fun begin() {
             started = true
-            if (mode == "sounds") {
+            if (mode == "sounds" || mode == "record") {
                 worker.execute {
                     try {
-                        SoundCapture.read(
+                        if (mode == "record") captureClip()
+                        else SoundCapture.read(
                             active = { !closed },
                             ready = { main.post { send("ready") } },
                             deliver = { levels -> main.post { send("levels", levels) } },
@@ -123,13 +148,29 @@ internal class Microphone(
             }
         }
 
+        private fun captureClip() {
+            val samples = SoundCapture.record(
+                active = { !closed && !finishing },
+                ready = { main.post { if (!closed) recordChannel.invokeMethod("ready", id) } },
+            )
+            main.post {
+                if (closed) return@post
+                if (samples == null || samples.isEmpty()) finish("end", "unavailable")
+                else {
+                    close()
+                    recordings.recorded(id, samples)
+                }
+            }
+        }
+
         private fun send(name: String, data: Any? = null) {
             if (!closed) channel.invokeMethod(name, mapOf("id" to id, "data" to data))
         }
 
         fun finish(name: String, data: String) {
             if (closed) return
-            send(name, data)
+            if (mode == "record") recordChannel.invokeMethod("end", mapOf("id" to id, "reason" to data))
+            else send(name, data)
             close()
         }
 

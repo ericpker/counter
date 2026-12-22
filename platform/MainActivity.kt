@@ -17,7 +17,11 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         speechSettings = SpeechSettings(this, MethodChannel(messenger, "counter/speech-settings"))
-        microphone = Microphone(this, MethodChannel(messenger, "counter/microphone")) {
+        microphone = Microphone(
+            this,
+            MethodChannel(messenger, "counter/microphone"),
+            MethodChannel(messenger, "counter/recording"),
+        ) {
             resumed && hasWindowFocus()
         }
         channel = MethodChannel(messenger, "counter/volume")
