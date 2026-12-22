@@ -7,8 +7,9 @@ export function setupTranscript(editor, parse, preview) {
     function update(event) {
         if (editor.hidden) return;
         const reading = event?.isComposing ? null : parse(field.value);
-        field.setAttribute('aria-invalid', String(!reading && !event?.isComposing));
-        original.hidden = field.value === heard;
+        const invalid = field.value.trim() !== '' && !reading && !event?.isComposing;
+        field.setAttribute('aria-invalid', String(invalid));
+        original.hidden = !heard || field.value === heard;
         preview(reading);
     }
     field.addEventListener('input', update);
@@ -18,7 +19,7 @@ export function setupTranscript(editor, parse, preview) {
         get active() { return !editor.hidden; },
         show(text) {
             heard = field.value = text;
-            original.textContent = text ? 'Heard “' + text + '”' : 'No words recognized.';
+            original.textContent = text ? 'Heard “' + text + '”' : '';
             editor.hidden = false;
             update();
         },

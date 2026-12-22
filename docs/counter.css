@@ -222,6 +222,7 @@ dialog header { padding: 0; border: 0; }
 #playback { display: block; width: 100%; }
 #saveAudio { display: flex; align-items: center; min-height: 48px; font-weight: 600; }
 #discardClip { padding-inline: .3rem; }
+#typeClip { width: 100%; background: var(--panel); margin: .3rem 0 .75rem; }
 #clip #clipStatus:empty { display: none; }
 #clip #clipStatus { margin-top: .75rem; font-weight: 650; color: var(--ink); overflow-wrap: anywhere; }
 #readClip { width: 100%; margin-top: .85rem; }

@@ -33,7 +33,7 @@ const undo = byId('undo');
 const level = byId('level');
 const storage = byId('storage');
 const key = 'counter.total.v1';
-const typingGuide = 'Record, type or use your keyboard’s mic. Enter a total (1–999,999) or “add 6” in English.';
+const typingGuide = 'Use Record for long pauses. Type a total (1–999,999) or “add 6”, or use your keyboard’s mic.';
 const dictationHelp = /Android/i.test(navigator.userAgent)
     ? 'For Gboard, check Android Settings → Apps → Gboard → Permissions → Microphone. You can also type.'
     : 'Check your keyboard’s mic access and voice typing settings. You can also type.';
@@ -187,7 +187,7 @@ function showControls(useKeyboard = false) {
         checkPermission();
     } else {
         const example = sequence.step === 10 ? 'Count “ten, twenty, thirty”' : 'Say “twenty one” for 21';
-        guide.textContent = example + ' or “add 6” in English. Start listening may send audio to a speech service. Record keeps audio here.';
+        guide.textContent = example + ' or “add 6” in English. Start listening may send audio to a speech service. Record handles pauses on this device.';
     }
     mic.scrollIntoView({ block: 'nearest' });
 }

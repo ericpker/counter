@@ -158,10 +158,11 @@
         <a id="saveAudio" download>Save recording</a>
         <button id="discardClip">Discard</button>
       </div>
+      <button id="typeClip">Type instead</button>
       <p id="downloadInfo">Download 44 MB from jsDelivr and Hugging Face to read this and future clips automatically. Audio stays on this device.</p>
     </div>
     <div class="transcript" id="clipTranscript" hidden>
-      <label for="clipPhrase">Edit transcript</label>
+      <label id="clipLabel" for="clipPhrase">Edit transcript</label>
       <small id="clipHelp">Some words may be missed. Replay to check.</small>
       <textarea id="clipPhrase" rows="3" autocomplete="off" spellcheck="false" aria-describedby="clipHelp clipStatus"></textarea>
       <p hidden></p>

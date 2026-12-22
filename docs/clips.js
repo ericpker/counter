@@ -22,6 +22,7 @@ export function setupClips(parse, confirm, stopLive) {
     const discard = el('discardClip');
     const info = el('downloadInfo');
     const read = el('readClip');
+    const type = el('typeClip');
     const set = el('setClip');
     const alternative = el('alternativeClip');
     const canRecord = Boolean(window.isSecureContext && navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
@@ -36,6 +37,7 @@ export function setupClips(parse, confirm, stopLive) {
         reading = result;
         showChoices(reading, status, set, alternative);
         read.hidden = Boolean(reading);
+        info.hidden = enabled || read.hidden;
     });
 
     // This hint survives reloads. The worker still checks the actual cache before a large download.
@@ -70,6 +72,7 @@ export function setupClips(parse, confirm, stopLive) {
         clearTimeout(timeout);
         job?.abort();
         job = null;
+        type.hidden = false;
         info.hidden = enabled;
         read.textContent = enabled ? 'Read count' : 'Download and read';
         if (enabled) read.removeAttribute('aria-describedby');
@@ -192,6 +195,7 @@ export function setupClips(parse, confirm, stopLive) {
         if (!clip || document.hidden) return;
         transcript.clear();
         reading = null;
+        type.hidden = true;
         audio.pause();
         const request = job = new AbortController();
         timeout = setTimeout(() => stopReading('Recognition timed out. Retry or type the count.'), 120000);
@@ -217,6 +221,9 @@ export function setupClips(parse, confirm, stopLive) {
             if (text === null || !enabled) rememberModel(text !== null);
             if (text === null) return stopReading('The saved model is missing. Download it again to continue.');
             stopReading('');
+            type.hidden = true;
+            el('clipLabel').textContent = 'Edit transcript';
+            el('clipHelp').hidden = false;
             transcript.show(text);
             // A second Enter must never commit a reading just as recognition finishes.
             status.focus();
@@ -225,6 +232,14 @@ export function setupClips(parse, confirm, stopLive) {
         }
     }
     read.addEventListener('click', readAudio);
+    type.addEventListener('click', () => {
+        type.hidden = true;
+        el('clipLabel').textContent = 'Enter count';
+        el('clipHelp').hidden = true;
+        transcript.show('');
+        status.textContent = 'Type a total or “add 6”.';
+        el('clipPhrase').focus();
+    });
     function chooseNumber(number) {
         if (!reading || number === null || !dialog.open || document.hidden) return;
         const result = reading;
