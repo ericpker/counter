@@ -89,7 +89,12 @@
         </form>
       </div>
       <div id="review" hidden>
-        <p id="issue" role="status"></p>
+        <div class="transcript" id="liveTranscript" hidden>
+          <label for="livePhrase">Edit transcript</label>
+          <textarea id="livePhrase" rows="2" autocomplete="off" spellcheck="false" aria-describedby="issue"></textarea>
+          <p hidden></p>
+        </div>
+        <p id="issue" role="status" tabindex="-1"></p>
         <div class="countChoices">
           <button id="lastNumber"></button>
           <button id="projected"></button>
@@ -154,6 +159,12 @@
         <button id="discardClip">Discard</button>
       </div>
       <p id="downloadInfo">Download 44 MB from jsDelivr and Hugging Face to read this and future clips automatically. Audio stays on this device.</p>
+    </div>
+    <div class="transcript" id="clipTranscript" hidden>
+      <label for="clipPhrase">Edit transcript</label>
+      <small id="clipHelp">Some words may be missed. Replay to check.</small>
+      <textarea id="clipPhrase" rows="3" autocomplete="off" spellcheck="false" aria-describedby="clipHelp clipStatus"></textarea>
+      <p hidden></p>
     </div>
     <p id="clipStatus" role="status" tabindex="-1"></p>
     <button id="readClip" class="strong" aria-describedby="downloadInfo" hidden>Read count</button>

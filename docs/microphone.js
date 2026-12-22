@@ -160,9 +160,9 @@ export class Microphone {
         };
         recognition.onresult = event => {
             if (this.closed) return;
-            const last = event.results[event.results.length - 1];
-            if (!last?.isFinal) return;
-            this.finish('', last[0].transcript);
+            const parts = Array.from(event.results);
+            if (!parts.length || parts.some(part => !part?.isFinal)) return;
+            this.finish('', parts.map(part => part[0].transcript.trim()).join(' '));
         };
         recognition.onerror = event => {
             const denied = ['not-allowed', 'service-not-allowed'].includes(event.error);

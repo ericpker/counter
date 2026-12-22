@@ -72,7 +72,7 @@ svg {
     flex-shrink: 0;
 }
 button:disabled { opacity: .46; cursor: default; }
-button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 button:active:enabled { transform: scale(.96); }
 @media (hover: hover) {
     button:hover:enabled { filter: brightness(.94); }
@@ -143,7 +143,7 @@ output {
 .choices [aria-pressed=true], .strong { background: var(--ink); color: var(--paper); }
 #mic { display: flex; gap: .85rem; flex-direction: column; margin-top: .9rem; }
 #mic:has(#dictate:not([hidden])) { scroll-margin-bottom: .7rem; }
-#guide, #status { font-size: .94rem; }
+#guide, #status { font-size: .94rem; overflow-wrap: anywhere; }
 #guide { color: var(--muted); text-wrap: pretty; }
 .feedback { flex-wrap: wrap; }
 #status:empty { display: none; }
@@ -162,7 +162,7 @@ output {
 #listen { min-width: 11rem; white-space: nowrap; }
 #listen[data-active], #record[data-active] { background: var(--orange); color: #23201d; }
 #dictate { display: flex; gap: .6rem; min-width: 0; }
-#phrase {
+#phrase, .transcript textarea {
     background: var(--panel);
     color: inherit;
     border: 1px solid var(--muted);
@@ -171,6 +171,18 @@ output {
     padding: .6rem .8rem;
     min-width: 0;
     width: 100%;
+}
+.transcript { margin: .7rem 0; }
+.transcript label { font-size: .9rem; letter-spacing: normal; text-transform: none; }
+#clipHelp { display: block; color: var(--muted); }
+.transcript textarea { display: block; margin-top: .35rem; resize: vertical; }
+.transcript p {
+    margin-top: .5rem;
+    overflow-wrap: anywhere;
+    font-size: .94rem;
+    color: var(--muted);
+    max-height: 6rem;
+    overflow: auto;
 }
 #phrase::placeholder { color: var(--muted); opacity: 1; }
 #apply { flex: none; white-space: nowrap; min-width: 7.2rem; }

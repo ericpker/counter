@@ -1,6 +1,7 @@
 import { Microphone } from './microphone.js';
 import { clipSeconds, clipTooLong, readCount, speechLanguage } from './recognition.js';
 import { hasStoredModel, setupModelSettings } from './models.js';
+import { setupTranscript, showChoices } from './transcript.js';
 
 function recordingName(type) {
     const format = type.split(';')[0];
@@ -8,7 +9,7 @@ function recordingName(type) {
     return 'counter.' + (extensions[format] || 'audio');
 }
 
-export function setupClips(sequence, confirm, stopLive) {
+export function setupClips(parse, confirm, stopLive) {
     const el = id => document.getElementById(id);
     const dialog = el('clip');
     const record = el('record');
@@ -31,6 +32,11 @@ export function setupClips(sequence, confirm, stopLive) {
     let timer;
     let clip;
     let reading;
+    const transcript = setupTranscript(el('clipTranscript'), parse, result => {
+        reading = result;
+        showChoices(reading, status, set, alternative);
+        read.hidden = Boolean(reading);
+    });
 
     // This hint survives reloads. The worker still checks the actual cache before a large download.
     const modelKey = speechLanguage.modelKey;
@@ -86,6 +92,7 @@ export function setupClips(sequence, confirm, stopLive) {
             save.removeAttribute('href');
         }
         clip = reading = null;
+        transcript.clear();
         file.value = '';
         read.disabled = false;
         alternative.hidden = set.hidden = read.hidden = el('clipPreview').hidden = true;
@@ -168,7 +175,7 @@ export function setupClips(sequence, confirm, stopLive) {
         preview(selected, false);
     });
     audio.addEventListener('error', () => {
-        if (clip && audio.error && !job && reading === null) {
+        if (clip && audio.error && !job && !transcript.active) {
             status.textContent = 'Cannot play this file. Try reading it or choose a WAV file.';
         }
     });
@@ -183,6 +190,8 @@ export function setupClips(sequence, confirm, stopLive) {
     async function readAudio() {
         if (job) return stopReading('Canceled. Your clip is still here.');
         if (!clip || document.hidden) return;
+        transcript.clear();
+        reading = null;
         audio.pause();
         const request = job = new AbortController();
         timeout = setTimeout(() => stopReading('Recognition timed out. Retry or type the count.'), 120000);
@@ -207,20 +216,10 @@ export function setupClips(sequence, confirm, stopLive) {
             if (request.signal.aborted) return;
             if (text === null || !enabled) rememberModel(text !== null);
             if (text === null) return stopReading('The saved model is missing. Download it again to continue.');
-            reading = sequence.read(text);
-            if (!reading) {
-                stopReading('No clear count. Try an English number from 1 to 999,999.');
-                return;
-            }
-            stopReading(reading.warning || 'Heard “' + text + '”. Check the number before setting it.');
-            set.textContent = (reading.warning ? 'Use ' : 'Set to ') + reading.last;
-            set.classList.toggle('strong', !reading.warning);
-            alternative.hidden = reading.alternative === null;
-            if (!alternative.hidden) alternative.textContent = 'Use ' + reading.alternative;
-            read.hidden = true;
-            set.hidden = false;
-            // Enter must not pick a side when recognition finishes.
-            (reading.warning ? status : set).focus();
+            stopReading('');
+            transcript.show(text);
+            // A second Enter must never commit a reading just as recognition finishes.
+            status.focus();
         } catch (error) {
             if (!request.signal.aborted) stopReading(error.message);
         }

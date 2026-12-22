@@ -11,7 +11,7 @@ const root = await realpath('docs');
 const types = { html: 'text/html', svg: 'image/svg+xml', css: 'text/css', js: 'text/javascript' };
 const files = new Map();
 for (const name of ['index.html', 'icon.svg', 'counter.css', 'counter.js', 'inputs.js', 'microphone.js',
-    'english.js', 'recognition.js', 'models.js', 'clips.js', 'meter.js']) {
+    'english.js', 'recognition.js', 'models.js', 'transcript.js', 'clips.js', 'meter.js']) {
     const path = join(root, name);
     assert.equal(await realpath(path), path, 'Unexpected symlink');
     files.set('/counter/' + name, { body: await readFile(path), type: types[name.split('.').pop()] });
@@ -261,7 +261,7 @@ async function checkSlowCounts(page, url) {
     await page.tap('#readClip');
     await page.waitForSelector('#setClip:visible');
     assert.equal(await page.textContent('#setClip'), 'Set to 30');
-    assert.match(await page.textContent('#clipStatus'), /ten twenty thirty/);
+    assert.equal(await page.inputValue('#clipPhrase'), 'ten twenty thirty');
     assert.equal(await page.textContent('#total'), '0');
     await page.tap('#closeClip');
     await page.setInputFiles('#audioFile', longClip(91));
@@ -282,6 +282,115 @@ async function checkSlowCounts(page, url) {
     await page.evaluate(() => window.testAudio.close());
     await page.tap('#closeClip');
     assert.equal(await page.textContent('#total'), '0');
+}
+
+async function checkTranscripts(page, url) {
+    await page.addInitScript(installTestInputs);
+    await page.addInitScript(installClipEngine);
+    await page.goto(url);
+    const total = async n => assert.equal(await page.textContent('#total'), String(n));
+    const say = async words => {
+        await page.tap('#listen');
+        await page.evaluate(text => window.requests.at(-1).send(text), words);
+    };
+    await page.tap('[data-step="10"]');
+    await page.tap('#add');
+    await page.tap('[data-mode=speech]');
+    await say('ten twenty thirty');
+    await total(10);
+    assert.ok(await page.isVisible('#livePhrase'), 'Review the whole transcript before setting a total in Tens');
+    assert.equal(await page.inputValue('#livePhrase'), 'ten twenty thirty');
+    assert.equal(await page.textContent('#lastNumber'), 'Set to 30');
+    await page.tap('#lastNumber');
+    await total(30);
+    await say('forty sixty');
+    assert.match(await page.textContent('#issue'), /expected 50 but got 60/);
+    assert.equal(await page.textContent('#projected'), 'Use 50');
+    await page.fill('#livePhrase', 'forty fifty');
+    assert.ok(await page.isHidden('#projected'));
+    assert.match(await page.textContent('#liveTranscript'), /forty sixty/);
+    await page.tap('#cancelCount');
+    await total(30);
+    await say('ad 6 no wait 7');
+    assert.equal(await page.inputValue('#livePhrase'), 'ad 6 no wait 7');
+    assert.ok(await page.isHidden('#lastNumber'));
+    await page.fill('#livePhrase', 'add 7');
+    assert.match(await page.textContent('#issue'), /30 \+ 7 = 37/);
+    await preview(page, 'edit-speech');
+    await page.tap('#lastNumber');
+    await total(37);
+    await page.tap('[data-step="1"]');
+    await page.tap('#undo');
+    await total(30);
+    await page.tap('[data-step="10"]');
+    await say('ten add another ten add six');
+    assert.match(await page.textContent('#issue'), /10 \+ 10 \+ 6 = 26/);
+    await page.tap('[data-step="1"]');
+    assert.ok(await page.isHidden('#review'));
+    assert.equal(await page.inputValue('#livePhrase'), '');
+    await total(30);
+    await say('add 6');
+    await total(30);
+    assert.match(await page.textContent('#issue'), /30 \+ 6 = 36/);
+    await page.tap('#lastNumber');
+    await total(36);
+    await page.tap('#listen');
+    await page.evaluate(() => {
+        const results = ['ten', 'add another ten', 'add six'].map(transcript => ({ 0: { transcript }, isFinal: true }));
+        window.requests.at(-1).onresult({ results });
+    });
+    await total(36);
+    assert.equal(await page.inputValue('#livePhrase'), 'ten add another ten add six');
+    await page.tap('#cancelCount');
+    await say('one two three');
+    await total(3);
+    assert.match(await page.textContent('#status'), /one two three/);
+    await page.tap('[data-mode=tap]');
+    await page.tap('[data-mode=speech]');
+    await say('three');
+    await page.tap('#subtract');
+    assert.doesNotMatch(await page.textContent('#status'), /three/);
+    await page.tap('#add');
+    await page.tap('#keyboard');
+    await page.fill('#phrase', '10... add another 10... add 6');
+    assert.match(await page.textContent('#status'), /10 \+ 10 \+ 6 = 26/);
+    await total(3);
+    await page.tap('#apply');
+    await total(26);
+    await page.fill('#phrase', 'add 7');
+    assert.equal(await page.textContent('#apply'), 'Set to 33');
+    await page.tap('[data-step="10"]');
+    assert.equal(await page.inputValue('#phrase'), '');
+    await page.evaluate(() => { window.reading = 'add six no wait seven'; });
+    await page.setInputFiles('#audioFile', longClip(2));
+    await page.tap('#readClip');
+    await page.waitForSelector('#clipPhrase:visible');
+    assert.equal(await page.inputValue('#clipPhrase'), 'add six no wait seven');
+    assert.ok(await page.isHidden('#setClip'));
+    await page.fill('#clipPhrase', 'add seven');
+    assert.ok(await page.isVisible('#playback'));
+    assert.match(await page.textContent('#clipTranscript'), /add six no wait seven/);
+    assert.match(await page.textContent('#clipStatus'), /26 \+ 7 = 33/);
+    await total(26);
+    await preview(page, 'edit-recording');
+    await page.fill('#clipPhrase', 'add seven wait');
+    assert.ok(await page.isHidden('#setClip'));
+    await page.fill('#clipPhrase', 'add seven');
+    await page.tap('#setClip');
+    assert.equal(await page.inputValue('#clipPhrase'), '');
+    assert.equal(await page.getAttribute('#playback', 'src'), null);
+    await total(33);
+    await page.tap('#undo');
+    await total(26);
+    await page.evaluate(() => { window.segments = ['ten', 'add another ten']; window.reading = 'add six'; });
+    await page.setInputFiles('#audioFile', longClip(4));
+    await page.waitForSelector('#setClip:visible');
+    assert.equal(await page.inputValue('#clipPhrase'), 'ten add another ten add six');
+    assert.match(await page.textContent('#clipStatus'), /10 \+ 10 \+ 6 = 26/);
+    await page.keyboard.press('Enter');
+    assert.ok(await page.isVisible('#clip'));
+    await page.tap('#closeClip');
+    await total(26);
 }
 
 async function checkModelSettings(page, url) {
@@ -975,6 +1084,7 @@ try {
     for (const [check, url] of [[checkModelSettings, rootUrl], [checkModelSettings, standalone],
         [checkSteps, rootUrl], [checkSteps, standalone],
         [checkSlowCounts, rootUrl], [checkSlowCounts, standalone],
+        [checkTranscripts, rootUrl], [checkTranscripts, standalone],
         [checkCounts, rootUrl], [checkCounts, standalone],
         [checkRecording, rootUrl], [checkRecording, standalone], [checkRecordingInterrupted, rootUrl],
         [checkBlockedMic, rootUrl], [checkDictation, rootUrl],
