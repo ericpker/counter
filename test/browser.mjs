@@ -1147,6 +1147,28 @@ async function checkSmallScreens(page, url) {
         await inView('#status');
         await inView('#listen');
     }
+
+    // Larger text can force the speech controls past the viewport even when
+    // the review dialog itself still fits. Allow vertical scrolling.
+    for (const [width, height, px] of [[660, 320, 24], [568, 320, 24], [390, 844, 24], [320, 568, 24], [320, 568, 32]]) {
+        await page.setViewportSize({ width, height });
+        await page.goto(url);
+        await page.evaluate(size => { document.documentElement.style.fontSize = size + 'px'; }, px);
+        await page.tap('[data-mode=speech]');
+        const fits = async () => assert.ok(await page.evaluate(() =>
+            document.documentElement.scrollWidth <= innerWidth + 1 &&
+            [...document.querySelectorAll('#streamDialog[open], #listen, #apply, #clipTools, #phrase')].every(el =>
+                el.scrollWidth <= el.clientWidth + 1)), 'Speech at ' + px + 'px on ' + width);
+        await fits();
+        await page.tap('#handsFree');
+        await page.waitForSelector('#downloadStream:visible');
+        await fits();
+        await page.tap('#cancelStream');
+        await page.tap('#keyboard');
+        await page.fill('#phrase', '999999');
+        await fits();
+        assert.ok((await page.locator('#phrase').boundingBox()).width >= 5.5 * px, 'Leave room for six digits and padding');
+    }
 }
 
 async function checkDictation(page, url) {

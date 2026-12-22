@@ -41,6 +41,7 @@ h1, header, button, .feedback, form div {
     gap: .6rem;
 }
 header { justify-content: space-between; }
+main > header { flex-wrap: wrap; }
 h1 { font-size: 1.5rem; letter-spacing: -.05em; }
 img { border-radius: 28%; }
 button {
@@ -130,7 +131,7 @@ output {
     #subtract span { display: none; }
     #subtract::after { content: attr(data-step-size); }
 }
-.input { align-self: center; width: 100%; }
+.input { align-self: center; width: 100%; container-type: inline-size; }
 .choices {
     background: var(--panel);
     border-radius: 2rem;
@@ -162,7 +163,8 @@ output {
 #mic:has(#clipTools:not([hidden])) #listen:not([data-active]) {
     background: var(--panel);
     color: var(--ink);
-    min-width: max-content;
+    flex-shrink: 0;
+    min-width: 0;
 }
 #streamDialog {
     width: 24rem;
@@ -339,6 +341,29 @@ dialog header { padding: 0; border: 0; }
     .feedback:has(#clipTools:not([hidden])) button { padding-inline: .25rem; font-size: .9rem; min-width: 48px; }
     #status:not(:empty) ~ #keyboard[hidden] + #clipTools button:not(#settings) svg { display: none; }
     #status:not(:empty) ~ #clipTools { gap: .25rem; }
+}
+/* Respond to available text space even when only the font was enlarged. */
+@container (width < 30rem) {
+    #mic { flex-direction: column; align-items: stretch; }
+    #mic:has(#dictate:not([hidden])) .explanation { flex: auto; }
+}
+@container (width < 21rem) {
+    .choices button { flex-direction: column; gap: .1rem; line-height: 1.2; }
+    .choices { border-radius: 1.7rem; }
+}
+@container (width < 18rem) {
+    #dictate { flex-direction: column; }
+    #clipTools button:not(#settings) svg { display: none; }
+}
+@container (width < 15rem) {
+    .choices { grid-template-columns: 1fr; }
+    .choices button { flex-direction: row; gap: .45rem; }
+    #clipTools button { white-space: normal; }
+}
+@container (width < 12rem) {
+    #recordClip { grid-column: 1 / -1; }
+    #chooseClip { grid-column: 1 / 3; }
+    #listen, #apply { padding-inline: .5rem; min-width: 0; white-space: normal; }
 }
 @media (prefers-reduced-motion: reduce) {
     button { transition: none; }
