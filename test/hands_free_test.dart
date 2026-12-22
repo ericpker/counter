@@ -317,4 +317,65 @@ void main() {
       expect(saved, isEmpty);
     },
   );
+
+  testWidgets(
+    'a held Stop cannot restart local recognition after an interruption',
+    (tester) async {
+      await open(tester);
+      final id = await start(tester);
+      final press = await tester.startGesture(
+        tester.getCenter(find.text('Stop')),
+      );
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        audio.name,
+        audio.codec.encodeMethodCall(
+          MethodCall('end', {'id': id, 'reason': 'interrupted'}),
+        ),
+        (_) {},
+      );
+      await tester.pump();
+      await press.up();
+      await tester.pumpAndSettle();
+      expect(methods().where((m) => m == 'startStream'), hasLength(1));
+      expect(find.text('Start'), findsOneWidget);
+      await tap(tester, 'Cancel');
+    },
+  );
+
+  testWidgets('Stop stays put while the preview and partial guesses update', (
+    tester,
+  ) async {
+    await open(tester);
+    final id = await start(tester);
+    final stop = find.text('Stop');
+    final initial = tester.getCenter(stop);
+    await hear(tester, id, 'add ten');
+    await hear(tester, id, 'add another six', partial: true);
+    expect(tester.getCenter(stop), initial);
+    await tap(tester, 'Cancel');
+  });
+
+  testWidgets('long sessions leave correction and confirmation within reach', (
+    tester,
+  ) async {
+    await open(tester);
+    final id = await start(tester);
+    final text = List.filled(250, 'add ten').join(' ');
+    await hear(tester, id, text);
+    expect(find.text('Preview 2507'), findsOneWidget);
+    await tap(tester, 'Stop');
+    await event(tester, audio, 'finished', id);
+    expect(find.text('Set to 2507').hitTestable(), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      text,
+    );
+    await tester.enterText(find.byType(TextField), 'add 6');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Heard “$text”'), findsOneWidget);
+    expect(find.byType(TextField).hitTestable(), findsOneWidget);
+    expect(find.text('Set to 13').hitTestable(), findsOneWidget);
+    await tap(tester, 'Set to 13');
+    expect(saved, [13]);
+  });
 }

@@ -75,6 +75,16 @@ class _CountEditorState extends State<CountEditor> {
     super.dispose();
   }
 
+  // A long stream may produce hundreds of terms. Keep the full words
+  // and equation available without pushing the editor or choices away.
+  Widget _detail(String text) {
+    if (text.length <= 120) return Text(text);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 112),
+      child: SingleChildScrollView(primary: false, child: Text(text)),
+    );
+  }
+
   void _apply(int value) {
     if (widget.mic.applyEdit(_draft.text, value, _base)) {
       Navigator.pop(context);
@@ -96,7 +106,7 @@ class _CountEditorState extends State<CountEditor> {
               }
               return Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: Text(
+                child: _detail(
                   original.isEmpty
                       ? 'No speech recognized.'
                       : 'Heard “$original”',
@@ -137,7 +147,7 @@ class _CountEditorState extends State<CountEditor> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Semantics(liveRegion: true, child: Text(message)),
+                Semantics(liveRegion: true, child: _detail(message)),
                 if (reading != null) ...[
                   const SizedBox(height: 10),
                   if (reading.warning != null)

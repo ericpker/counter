@@ -33,11 +33,13 @@ class _HandsFreeDialogState extends State<HandsFreeDialog> {
         final stage = _stream.stage;
         final action = switch (stage) {
           HandsFreeStage.ready => FilledButton(
+            key: ValueKey(stage),
             style: FilledButton.styleFrom(enableFeedback: false),
             onPressed: _stream.start,
             child: const Text('Start'),
           ),
           HandsFreeStage.listening => FilledButton(
+            key: ValueKey(stage),
             style: FilledButton.styleFrom(enableFeedback: false),
             onPressed: _stream.stop,
             child: const Text('Stop'),
@@ -91,8 +93,11 @@ class _Preview extends StatelessWidget {
   final HandsFree stream;
   final int total;
 
-  String _recent(String words) =>
-      words.length > 90 ? '…${words.substring(words.length - 90)}' : words;
+  String _recent(String words) {
+    if (words.length <= 60) return words;
+    final tail = words.substring(words.length - 60);
+    return '… ${tail.substring(tail.indexOf(' ') + 1)}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -100,37 +105,41 @@ class _Preview extends StatelessWidget {
         '${stream.seconds ~/ 60}:${(stream.seconds % 60).toString().padLeft(2, '0')}';
     final reading = stream.preview;
     final theme = Theme.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          'Listening  $time / ${HandsFree.limit.inMinutes}:00',
-          style: theme.textTheme.titleMedium,
-        ),
-        const SizedBox(height: 12),
-        if (reading != null) ...[
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              'Preview ${reading.last}',
-              style: theme.textTheme.headlineMedium,
-            ),
-          ),
-          if (reading.warning case final warning?) Text(warning),
-        ] else if (stream.text.isEmpty)
-          const Text('Say “add ten” or count aloud.')
-        else
-          const Text('Keep going or edit the words after Stop.'),
-        if (stream.text.isNotEmpty) Text('Heard “${_recent(stream.text)}”'),
-        if (stream.partial.isNotEmpty)
+    // Reserve room for the words as they arrive so Stop stays in place.
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 360, minHeight: 228),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           Text(
-            'Hearing “${_recent(stream.partial)}”…',
-            style: const TextStyle(fontStyle: FontStyle.italic),
+            'Listening  $time / ${HandsFree.limit.inMinutes}:00',
+            style: theme.textTheme.titleMedium,
           ),
-        const SizedBox(height: 12),
-        Text('Your total stays at $total until you confirm.'),
-      ],
+          const SizedBox(height: 12),
+          if (reading != null) ...[
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                'Preview ${reading.last}',
+                style: theme.textTheme.headlineMedium,
+              ),
+            ),
+            if (reading.warning case final warning?) Text(warning),
+          ] else if (stream.text.isEmpty)
+            const Text('Say “add ten” or count aloud.')
+          else
+            const Text('Keep going or edit the words after Stop.'),
+          if (stream.text.isNotEmpty) Text('Heard “${_recent(stream.text)}”'),
+          if (stream.partial.isNotEmpty)
+            Text(
+              'Hearing “${_recent(stream.partial)}”…',
+              style: const TextStyle(fontStyle: FontStyle.italic),
+            ),
+          const SizedBox(height: 12),
+          Text('Your total stays at $total until you confirm.'),
+        ],
+      ),
     );
   }
 }
