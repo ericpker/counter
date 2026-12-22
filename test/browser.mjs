@@ -84,6 +84,58 @@ async function checkCounter(page, url) {
     await page.emulateMedia({ colorScheme: 'light' });
 }
 
+async function checkSteps(page, url) {
+    await page.addInitScript(installTestInputs);
+    await page.goto(url);
+    const total = async n => assert.equal(await page.textContent('#total'), String(n));
+    const steps = page.getByRole('group', { name: 'Count by' });
+    const ones = steps.getByRole('button', { name: 'Ones', exact: true });
+    const tens = steps.getByRole('button', { name: 'Tens', exact: true });
+    assert.ok(await steps.isVisible(), 'Offer a visible count step');
+    assert.equal(await ones.getAttribute('aria-pressed'), 'true');
+    await page.tap('#add');
+    await tens.tap();
+    await total(1);
+    assert.equal(await tens.getAttribute('aria-pressed'), 'true');
+    await page.getByRole('button', { name: 'Subtract ten' }).tap();
+    await total(0);
+    assert.ok(await page.isDisabled('#subtract'));
+    await page.getByRole('button', { name: 'Add ten' }).tap();
+    await page.locator('#add').blur();
+    await page.keyboard.press('Space');
+    await total(20);
+    await preview(page, 'tens');
+    await page.tap('#subtract');
+    await total(10);
+    await page.tap('[data-mode=sounds]');
+    await page.tap('#listen');
+    await page.waitForSelector('#level:visible');
+    await page.evaluate(() => window.bursts());
+    await page.waitForFunction(() => document.querySelector('#total').textContent === '50');
+    await ones.tap();
+    assert.equal(await page.evaluate(() => window.tracks[0].readyState), 'ended');
+    await page.evaluate(() => window.testAudio.close());
+    await page.tap('#add');
+    await total(51);
+    await page.tap('[data-mode=speech]');
+    await page.tap('#listen');
+    await tens.tap();
+    await page.evaluate(() => window.requests[0].send('two'));
+    assert.ok(await page.evaluate(() => window.requests[0].aborted));
+    await total(51);
+    await page.reload();
+    await page.waitForSelector('#add:enabled');
+    await total(51);
+    assert.equal(await ones.getAttribute('aria-pressed'), 'true');
+    await page.evaluate(() => localStorage.setItem('counter.total.v1', String(Number.MAX_SAFE_INTEGER - 9)));
+    await page.reload();
+    await tens.tap();
+    assert.ok(await page.isDisabled('#add'));
+    await page.tap('#subtract');
+    await total(Number.MAX_SAFE_INTEGER - 19);
+    assert.ok(await page.isEnabled('#add'));
+}
+
 // Use actual browser Web Audio routing and a synthetic input stream, never a real microphone.
 function installTestInputs() {
     window.calls = 0;
@@ -858,6 +910,7 @@ try {
     browser = process.argv.includes('--firefox') ? await firefox.launch()
         : await chromium.launch({ channel: 'chrome', chromiumSandbox: true });
     for (const [check, url] of [[checkModelSettings, rootUrl], [checkModelSettings, standalone],
+        [checkSteps, rootUrl], [checkSteps, standalone],
         [checkCounts, rootUrl], [checkCounts, standalone],
         [checkRecording, rootUrl], [checkRecording, standalone], [checkRecordingInterrupted, rootUrl],
         [checkBlockedMic, rootUrl], [checkDictation, rootUrl],

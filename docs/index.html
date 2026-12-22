@@ -28,10 +28,16 @@
         <output id="total" aria-live="polite" aria-atomic="true">0</output>
       </div>
       <button id="add" aria-label="Add one" disabled></button>
-      <button id="subtract" disabled>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/></svg>
-        Subtract one
-      </button>
+      <div class="adjustments">
+        <button id="subtract" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/></svg>
+          <span>Subtract one</span>
+        </button>
+        <div class="steps" role="group" aria-label="Count by">
+          <button data-step="1" aria-pressed="true">Ones</button>
+          <button data-step="10" aria-pressed="false">Tens</button>
+        </div>
+      </div>
     </section>
     <section class="input" aria-label="Counting method">
       <div class="choices" role="group" aria-label="Choose input">

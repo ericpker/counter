@@ -12,6 +12,7 @@ const dialog = byId('resetDialog');
 const clipTools = byId('clipTools');
 const clip = byId('clip');
 const methods = document.querySelectorAll('[data-mode]');
+const steps = document.querySelectorAll('[data-step]');
 const mic = byId('mic');
 const listen = byId('listen');
 const keyboard = byId('keyboard');
@@ -44,8 +45,23 @@ let canSave = true;
 function render() {
     total.value = String(count);
     total.style.setProperty('--digits', total.value.length);
-    add.disabled = count >= Number.MAX_SAFE_INTEGER;
+    add.disabled = count > Number.MAX_SAFE_INTEGER - sequence.step;
     subtract.disabled = reset.disabled = count === 0;
+}
+
+function setStep(step) {
+    if (session) stop();
+    clearDraft();
+    sequence.step = step;
+    for (const button of steps) button.setAttribute('aria-pressed', Number(button.dataset.step) === step);
+    const units = step === 10 ? 'ten' : 'one';
+    add.setAttribute('aria-label', 'Add ' + units);
+    add.textContent = step === 10 ? '+10' : '';
+    subtract.dataset.stepSize = step;
+    subtract.querySelector('span').textContent = 'Subtract ' + units;
+    subtract.setAttribute('aria-label', 'Subtract ' + units);
+    render();
+    if (!mic.hidden) showControls(!dictate.hidden);
 }
 
 function load() {
@@ -61,7 +77,7 @@ function load() {
         storage.textContent = 'Storage unavailable. This tally lasts until you leave.';
         storage.hidden = false;
     }
-    render();
+    setStep(1);
 }
 
 function change(n, reading = null) {
@@ -162,7 +178,7 @@ function showControls(useKeyboard = false) {
     } else if (reason) {
         guide.textContent = reason;
     } else if (mode === 'sounds') {
-        guide.textContent = 'Press Start listening to count distinct sounds. Audio stays on your device.';
+        guide.textContent = 'Each distinct sound adds ' + sequence.step + '. Audio stays on your device.';
         checkPermission();
     } else {
         guide.textContent = 'Say “twenty one” for 21 (English, 1–999,999). Start listening may send audio to a speech service. Record keeps audio here.';
@@ -202,7 +218,7 @@ function start() {
             status.textContent = 'Listening…';
             level.hidden = mode !== 'sounds';
         },
-        hit: () => change(count + 1),
+        hit: increment,
         level: value => { level.value = value; },
         end(message, text) {
             stop(message);
@@ -222,9 +238,17 @@ function start() {
     session.start(mode);
 }
 
+function increment() {
+    change(count + sequence.step);
+}
+
 load();
-add.addEventListener('click', () => change(count + 1));
-subtract.addEventListener('click', () => change(count - 1));
+for (const button of steps) button.addEventListener('click', () => {
+    const step = Number(button.dataset.step);
+    if (step !== sequence.step) setStep(step);
+});
+add.addEventListener('click', increment);
+subtract.addEventListener('click', () => change(Math.max(0, count - sequence.step)));
 reset.addEventListener('click', () => {
     if (session) stop();
     if (pending) clearDraft();
