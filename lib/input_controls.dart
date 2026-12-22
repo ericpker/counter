@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'count_editor.dart';
 import 'microphone.dart';
 import 'speech_settings.dart';
 
@@ -17,6 +18,24 @@ class _InputControlsState extends State<InputControls> {
   Microphone get mic => widget.mic;
   final _listen = GlobalKey();
   (InputMode, String, Size)? _layout;
+
+  void _edit([String? original]) {
+    if (mic.active) mic.stop();
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text(original == null ? 'Type a count' : 'Check the count'),
+        content: CountEditor(mic: mic, original: original),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -72,9 +91,26 @@ class _InputControlsState extends State<InputControls> {
           const SizedBox(height: 12),
           Text(
             speech
-                ? 'Count in English (1–999,999). Check any jumps before setting the total. Android may send audio to a speech service.'
+                ? 'Say a total or “add ten”. Start listening may send audio to a speech service.'
                 : 'Each distinct sound adds ${mic.step}. Pause briefly between sounds. Audio stays on this device.',
           ),
+          if (speech)
+            Wrap(
+              spacing: 8,
+              children: [
+                TextButton.icon(
+                  onPressed: () => _edit(mic.transcript),
+                  icon: Icon(
+                    mic.transcript == null
+                        ? Icons.keyboard
+                        : Icons.edit_outlined,
+                  ),
+                  label: Text(mic.transcript == null ? 'Type' : 'Edit'),
+                ),
+              ],
+            ),
+          if (mic.transcript case final text?)
+            Text('Heard “$text”', maxLines: 3, overflow: TextOverflow.ellipsis),
           if (mic.status.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -91,17 +127,17 @@ class _InputControlsState extends State<InputControls> {
                   ),
                   if (mic.canUndo)
                     TextButton(onPressed: mic.undo, child: const Text('Undo')),
-                  if (mic.pending case final reading?) ...[
+                  if (mic.pending case final reading?)
                     for (final value in [reading.last, ?reading.alternative])
                       OutlinedButton(
                         onPressed: () => mic.confirm(reading, value),
                         child: Text('Use $value'),
                       ),
+                  if (mic.transcript != null && !mic.canUndo)
                     TextButton(
                       onPressed: mic.stop,
                       child: const Text('Cancel'),
                     ),
-                  ],
                   if (mic.active && !speech)
                     SizedBox(
                       width: 92,

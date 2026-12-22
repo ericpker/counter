@@ -24,7 +24,12 @@ class Microphone extends ChangeNotifier {
   int _next = 0;
   int? _session;
   int? _previous;
-  final _sequence = CountSequence(parseEnglish);
+  final _sequence = CountSequence(
+    parseEnglish,
+    parseAddition: parseEnglishAddition,
+  );
+  String? _transcript;
+  String? get transcript => _transcript;
   CountReading? _pending;
   SoundGate _gate = SoundGate();
 
@@ -61,6 +66,7 @@ class Microphone extends ChangeNotifier {
     _gate = SoundGate();
     _previous = null;
     _pending = null;
+    _transcript = null;
     final id = ++_next;
     _session = id;
     status = 'Starting…';
@@ -97,14 +103,21 @@ class Microphone extends ChangeNotifier {
         return;
       case 'speech':
         if (mode != InputMode.speech || data is! String) return;
-        final reading = _sequence.read(data);
+        _transcript = data;
+        final reading = preview(data);
         if (reading == null) {
-          _ended('Try an English count from 1 to 999,999.');
-        } else if (reading.warning != null) {
-          _ended(reading.warning!);
+          _ended('Could not read the whole count. Edit it or try again.');
+        } else if (step == 10 ||
+            reading.warning != null ||
+            reading.calculation != null) {
+          _ended(
+            reading.warning ??
+                reading.calculation ??
+                'Check the total before setting it.',
+          );
           _pending = reading;
         } else {
-          _ended('Heard ${reading.last}.');
+          _ended('Set to ${reading.last}.');
           _apply(reading, reading.last);
         }
       case 'end':
@@ -138,12 +151,13 @@ class Microphone extends ChangeNotifier {
   void _stop([String message = '']) {
     final id = _session;
     _pending = null;
+    _transcript = null;
     _ended(message);
     if (id != null) unawaited(_cancel(id));
   }
 
   void stop() {
-    if (active || _pending != null) {
+    if (active || _transcript != null) {
       _stop();
       notifyListeners();
     }
@@ -164,11 +178,33 @@ class Microphone extends ChangeNotifier {
     write(value);
   }
 
+  CountReading? preview(String text) => _sequence.read(text, read());
+
+  // Re-evaluate a dialog's edited text against the current tally. A stale
+  // relative addition must never silently use a different starting total.
+  bool applyEdit(String text, int value, int base) {
+    if (active || mode != InputMode.speech || base != read()) return false;
+    final reading = preview(text);
+    if (reading == null ||
+        (value != reading.last && value != reading.alternative))
+      return false;
+    _pending = null;
+    _transcript = null;
+    _previous = null;
+    _commit(reading, value);
+    return true;
+  }
+
   void confirm(CountReading reading, int value) {
     if (reading != _pending ||
         (value != reading.last && value != reading.alternative))
       return;
     _pending = null;
+    _transcript = null;
+    _commit(reading, value);
+  }
+
+  void _commit(CountReading reading, int value) {
     status = 'Set to $value.';
     _apply(reading, value);
     notifyListeners();
@@ -178,6 +214,7 @@ class Microphone extends ChangeNotifier {
     final previous = _previous;
     if (previous == null) return;
     _previous = null;
+    _transcript = null;
     _sequence.clear();
     status = '';
     write(previous);

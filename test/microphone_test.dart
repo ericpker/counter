@@ -274,6 +274,91 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'tens and additions wait for review instead of overwriting the count',
+    (tester) async {
+      await open(tester);
+      await tap(tester, 'Tens');
+      await tap(tester, 'Speech');
+      await event(tester, await start(tester), 'speech', 'ten twenty thirty');
+      expect(saved, 0);
+      expect(find.textContaining('ten twenty thirty'), findsOneWidget);
+      await tap(tester, 'Use 30');
+      expect(saved, 30);
+      await event(tester, await start(tester), 'speech', 'fifty');
+      expect(find.textContaining('expected 40'), findsOneWidget);
+      await tap(tester, 'Ones');
+      expect(find.text('Use 50'), findsNothing);
+      await event(tester, await start(tester), 'speech', 'add another ten');
+      expect(saved, 30);
+      expect(find.textContaining('30 + 10 = 40'), findsOneWidget);
+      await tap(tester, 'Use 40');
+      expect(saved, 40);
+      await tap(tester, 'Undo');
+      expect(saved, 30);
+    },
+  );
+
+  testWidgets(
+    'an uncertain phrase is visible and editable without changing the total',
+    (tester) async {
+      await open(tester);
+      await tester.tap(find.byIcon(Icons.add));
+      await tester.pumpAndSettle();
+      await tap(tester, 'Speech');
+      await event(tester, await start(tester), 'speech', 'ad 6 no wait 7');
+      expect(saved, 1);
+      expect(find.textContaining('ad 6 no wait 7'), findsOneWidget);
+      await tap(tester, 'Edit');
+      expect(find.text('Set to 7'), findsNothing);
+      final field = find.byType(TextField);
+      await tester.enterText(field, 'add 7');
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.textContaining('ad 6 no wait 7'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('1 + 7 = 8'), findsOneWidget);
+      expect(saved, 1);
+      await tap(tester, 'Set to 8');
+      expect(saved, 8);
+      await tap(tester, 'Undo');
+      expect(saved, 1);
+      expect(find.textContaining('ad 6 no wait 7'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'typed speech supports explicit batches and discards unconfirmed drafts',
+    (tester) async {
+      await open(tester);
+      await tap(tester, 'Speech');
+      await tap(tester, 'Type');
+      await tester.enterText(
+        find.byType(TextField),
+        '10... add another 10... add 6',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('10 + 10 + 6 = 26'), findsOneWidget);
+      await tap(tester, 'Cancel');
+      await tap(tester, 'Type');
+      expect(find.text('Set to 26'), findsNothing);
+      await tester.enterText(
+        find.byType(TextField),
+        '10... add another 10... add 6',
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, 'Set to 26');
+      expect(saved, 26);
+      expect(calls, isEmpty);
+      await tap(tester, 'Undo');
+      expect(saved, 0);
+    },
+  );
+
   testWidgets('tap, reset and mode changes cancel speech in progress', (
     tester,
   ) async {

@@ -1,0 +1,106 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'microphone.dart';
+
+/// Shared by typed counts, live recognition and recorded audio. The original
+/// phrase stays available while corrections are made to a separate draft.
+class CountEditor extends StatefulWidget {
+  const CountEditor({super.key, required this.mic, this.original});
+
+  final Microphone mic;
+  final String? original;
+
+  @override
+  State<CountEditor> createState() => _CountEditorState();
+}
+
+class _CountEditorState extends State<CountEditor> {
+  late final int _base;
+  late final _draft = TextEditingController(text: widget.original);
+
+  @override
+  void initState() {
+    super.initState();
+    _base = widget.mic.read();
+  }
+
+  @override
+  void dispose() {
+    _draft.dispose();
+    super.dispose();
+  }
+
+  void _apply(int value) {
+    if (widget.mic.applyEdit(_draft.text, value, _base)) {
+      Navigator.pop(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.original case final original?) ...[
+          Text(
+            original.isEmpty ? 'No speech recognized.' : 'Heard “$original”',
+          ),
+          const SizedBox(height: 12),
+        ],
+        TextField(
+          controller: _draft,
+          decoration: const InputDecoration(
+            labelText: 'Count or correction',
+            hintText: '10, add 10, add 6',
+            border: OutlineInputBorder(),
+          ),
+          minLines: 1,
+          maxLines: 4,
+          textInputAction: TextInputAction.done,
+          autocorrect: false,
+          enableSuggestions: false,
+          enableIMEPersonalizedLearning: false,
+        ),
+        const SizedBox(height: 8),
+        ValueListenableBuilder(
+          valueListenable: _draft,
+          builder: (_, draft, _) {
+            final reading =
+                draft.isComposingRangeValid && !draft.composing.isCollapsed
+                ? null
+                : widget.mic.preview(draft.text);
+            final message = draft.text.trim().isEmpty
+                ? 'Enter a total from 1 to 999,999 or “add 6” to add to $_base.'
+                : reading == null
+                ? 'Could not read the whole count. Remove extra words or enter the intended total.'
+                : reading.warning ??
+                      reading.calculation ??
+                      'Current total is $_base.';
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Semantics(liveRegion: true, child: Text(message)),
+                if (reading != null) ...[
+                  const SizedBox(height: 10),
+                  if (reading.warning != null)
+                    for (final n in [reading.last, ?reading.alternative])
+                      OutlinedButton(
+                        onPressed: () => _apply(n),
+                        child: Text('Use $n'),
+                      )
+                  else
+                    FilledButton(
+                      onPressed: () => _apply(reading.last),
+                      child: Text('Set to ${reading.last}'),
+                    ),
+                ],
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
