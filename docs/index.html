@@ -64,6 +64,12 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5h7l2 3h9v11Z"/></svg>
                 Open file
               </button>
+              <button id="settings" aria-label="Speech settings" title="Speech settings" aria-haspopup="dialog">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M10 2h4l.7 2.7 2.2 1.2 2.7-.8 2 3.6-2 2v2.6l2 2-2 3.6-2.7-.8-2.2 1.2L14 22h-4l-.7-2.7-2.2-1.2-2.7.8-2-3.6 2-2v-2.6l-2-2 2-3.6 2.7.8 2.2-1.2Z"/>
+                  <circle cx="12" cy="12" r="3.5"/>
+                </svg>
+              </button>
               <input id="audioFile" type="file" accept="audio/*,.webm,.ogg,.wav,.m4a,.mp3" hidden>
             </div>
             <meter id="level" aria-label="Sound level" min="0" max="1" value="0" hidden></meter>
@@ -95,6 +101,29 @@
         <button value="reset" class="strong">Reset</button>
       </div>
     </form>
+  </dialog>
+  <dialog id="settingsDialog" aria-labelledby="settingsTitle">
+    <header>
+      <h2 id="settingsTitle">Speech settings</h2>
+      <button id="closeSettings" aria-label="Close speech settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </header>
+    <h3>English (US)</h3>
+    <p>Vosk Small 0.15 for Record and Open file.</p>
+    <p id="modelStatus" role="status" tabindex="-1"></p>
+    <p id="modelInfo">Download 44 MB from Hugging Face and jsDelivr to read future clips automatically on this device.</p>
+    <button id="modelAction" aria-describedby="modelStatus modelInfo" hidden></button>
+    <div id="removePrompt" hidden>
+      <p id="removeWarning">Remove the English model? Your total and saved recordings will stay. Reading clips again will need another download.</p>
+      <div class="countChoices">
+        <button id="keepModel" class="strong" aria-describedby="removeWarning">Cancel</button>
+        <button id="confirmRemove">Remove</button>
+      </div>
+    </div>
+    <h3>Storage</h3>
+    <p id="modelLocation"></p>
+    <p>Uses about 71 MB when installed. The speech engine may still need a connection.</p>
   </dialog>
   <dialog id="clip" aria-labelledby="clipTitle" aria-describedby="clipGuide">
     <header>

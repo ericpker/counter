@@ -11,7 +11,7 @@ const root = await realpath('docs');
 const types = { html: 'text/html', svg: 'image/svg+xml', css: 'text/css', js: 'text/javascript' };
 const files = new Map();
 for (const name of ['index.html', 'icon.svg', 'counter.css', 'counter.js', 'inputs.js', 'microphone.js',
-    'recognition.js', 'clips.js', 'meter.js']) {
+    'recognition.js', 'models.js', 'clips.js', 'meter.js']) {
     const path = join(root, name);
     assert.equal(await realpath(path), path, 'Unexpected symlink');
     files.set('/counter/' + name, { body: await readFile(path), type: types[name.split('.').pop()] });
@@ -152,6 +152,7 @@ function installClipEngine() {
         constructor() { window.engine = this; }
         postMessage(message) {
             if (message.action === 'load') {
+                if (window.loadTestModel) return window.loadTestModel(this, message.modelUrl);
                 const event = window.reading === 'missing' ? 'missingModel' : 'load';
                 this.onmessage({ data: { event } });
             }
@@ -165,6 +166,145 @@ function installClipEngine() {
         reply(text) { this.onmessage({ data: { event: 'result', result: { text } } }); }
         terminate() { this.stopped = true; }
     };
+}
+
+async function checkModelSettings(page, url) {
+    await page.addInitScript(installTestInputs);
+    await page.addInitScript(installClipEngine);
+    await page.goto(url);
+    await page.tap('#add');
+    await page.tap('[data-mode=speech]');
+    const settings = page.getByRole('button', { name: 'Speech settings', exact: true });
+    const action = page.locator('#modelAction');
+    const waitForAction = async label => page.waitForFunction(label => {
+        const el = document.querySelector('#modelAction');
+        return el.offsetWidth && !el.disabled && el.textContent === label;
+    }, label);
+    await settings.tap();
+    await waitForAction('Download model');
+    assert.match(await page.textContent('#modelStatus'), /Not downloaded/);
+    assert.match(await page.textContent('#modelLocation'), /IndexedDB/);
+    assert.match(await page.textContent('#modelInfo'), /44 MB/);
+    assert.equal(await page.evaluate(() => window.downloads), 0);
+    await action.tap();
+    await waitForAction('Download model');
+    assert.match(await page.textContent('#modelStatus'), /could not|failed/i);
+    await page.evaluate(() => {
+        window.reading = 'pending';
+        window.loadTestModel = engine => { window.late = engine; };
+    });
+    await action.tap();
+    await page.waitForFunction(() => window.late);
+    await action.tap();
+    await waitForAction('Download model');
+    await page.evaluate(() => window.late.onmessage({ data: { event: 'load' } }));
+    assert.ok(await page.evaluate(() => window.late.stopped));
+    assert.equal(await page.evaluate(() => localStorage.getItem('counter.english.v1')), null);
+
+    // Use real browser storage with the pinned worker's directory convention.
+    await page.evaluate(() => {
+        window.loadTestModel = (engine, url) => {
+            const root = '/vosk/' + url.replace(/\W/g, '_');
+            const request = indexedDB.open('/vosk', 21);
+            request.onupgradeneeded = () => request.result.createObjectStore('FILE_DATA');
+            request.onsuccess = () => {
+                const db = request.result;
+                const tx = db.transaction('FILE_DATA', 'readwrite');
+                const store = tx.objectStore('FILE_DATA');
+                for (const name of ['', '/am/final.mdl', '/graph/Gr.fst', '/graph/HCLr.fst', '/extracted.ok']) {
+                    store.put({}, root + name);
+                }
+                store.put({}, '/vosk/another-model/extracted.ok');
+                store.put({}, root + '.other');
+                tx.oncomplete = () => {
+                    db.close();
+                    engine.onmessage({ data: { event: 'load', result: true } });
+                };
+            };
+        };
+    });
+    await action.tap();
+    await waitForAction('Remove model');
+    assert.match(await page.textContent('#modelStatus'), /Downloaded/);
+    assert.equal(await page.evaluate(() => localStorage.getItem('counter.english.v1')), 'ready');
+    assert.equal(await page.evaluate(() => window.calls), 0);
+    // A full localStorage can reject the preference while IndexedDB still holds the model.
+    await page.evaluate(() => {
+        localStorage.removeItem('counter.english.v1');
+        const save = Storage.prototype.setItem;
+        Storage.prototype.setItem = function(key, value) {
+            if (key === 'counter.english.v1') throw new DOMException('Full', 'QuotaExceededError');
+            save.call(this, key, value);
+        };
+    });
+    await page.tap('#closeSettings');
+    await page.tap('#settings');
+    await waitForAction('Remove model');
+    await page.tap('#closeSettings');
+    await page.setInputFiles('#audioFile', { name: 'sample.wav', mimeType: 'audio/wav', buffer: Buffer.from('test') });
+    await page.waitForSelector('#clipPreview:visible');
+    assert.ok(await page.isHidden('#downloadInfo'));
+    await page.tap('#closeClip');
+    await page.reload();
+    await page.tap('[data-mode=speech]');
+    await settings.tap();
+    await waitForAction('Remove model');
+    await action.tap();
+    await page.tap('#keepModel');
+    await waitForAction('Remove model');
+    assert.equal(await page.evaluate(() => localStorage.getItem('counter.english.v1')), 'ready');
+    const other = await page.context().newPage();
+    other.setDefaultTimeout(7000);
+    await other.addInitScript(installClipEngine);
+    await other.goto(url);
+    await other.tap('[data-mode=speech]');
+    await action.tap();
+    // Close in the same task, before the IndexedDB transaction can finish.
+    await page.evaluate(() => {
+        document.querySelector('#confirmRemove').click();
+        document.querySelector('#closeSettings').click();
+    });
+    assert.equal(await page.evaluate(() => localStorage.getItem('counter.english.v1')), null);
+    await settings.tap();
+    await waitForAction('Download model');
+    await other.setInputFiles('#audioFile', { name: 'sample.wav', mimeType: 'audio/wav', buffer: Buffer.from('test') });
+    await other.waitForSelector('#downloadInfo:visible');
+    assert.equal(await other.textContent('#readClip'), 'Download and read');
+    assert.equal(await other.evaluate(() => window.downloads), 0);
+    await other.close();
+    const remaining = await page.evaluate(() => new Promise((resolve, reject) => {
+        const open = indexedDB.open('/vosk');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+            const db = open.result;
+            const keys = db.transaction('FILE_DATA').objectStore('FILE_DATA').getAllKeys();
+            keys.onsuccess = () => { db.close(); resolve(keys.result); };
+        };
+    }));
+    assert.equal(remaining.length, 2);
+    assert.ok(remaining.includes('/vosk/another-model/extracted.ok'));
+    assert.ok(remaining.some(key => key.endsWith('.other')));
+    await page.keyboard.press('Escape');
+    assert.ok(await page.isHidden('#settingsDialog'));
+    assert.equal(await page.evaluate(() => window.downloads), 0);
+    assert.equal(await page.evaluate(() => window.calls), 0);
+    assert.equal(await page.textContent('#total'), '1');
+    await page.tap('#listen');
+    await settings.tap();
+    await page.evaluate(() => window.requests[0].send('eight'));
+    assert.ok(await page.evaluate(() => window.requests[0].aborted));
+    await waitForAction('Download model');
+    await page.tap('#closeSettings');
+    assert.equal(await page.textContent('#total'), '1');
+    await page.evaluate(() => {
+        Object.defineProperty(window, 'indexedDB', { get() { throw new DOMException('Blocked', 'SecurityError'); } });
+    });
+    await settings.tap();
+    await waitForAction('Check again');
+    assert.match(await page.textContent('#modelStatus'), /storage/);
+    await page.tap('#closeSettings');
+    await page.tap('#add');
+    assert.equal(await page.textContent('#total'), '2');
 }
 
 async function checkRecording(page, url) {
@@ -475,6 +615,7 @@ async function checkSmallScreens(page, url) {
         await inView('#listen');
         await inView('#recordClip');
         await inView('#chooseClip');
+        await inView('#settings');
         await page.click('#listen');
         await inView('#listen');
         await page.evaluate(() => window.requests[0].send('four'));
@@ -485,6 +626,15 @@ async function checkSmallScreens(page, url) {
         await inView('#phrase');
         assert.match(await page.textContent('#guide'), /keyboard.*mic.*voice typing/i);
         assert.doesNotMatch(await page.textContent('#guide'), /Gboard/);
+        await page.fill('#phrase', '999999');
+        const settings = await page.locator('#settings').boundingBox();
+        const field = await page.locator('#phrase').boundingBox();
+        assert.ok(settings.x + settings.width <= field.x || settings.y + settings.height <= field.y,
+            'Speech settings must not overlap the number field');
+        await inView('#apply');
+        assert.ok(field.width >= 100, 'Leave room for all six digits');
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+        assert.ok(await page.locator('#apply').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
         await page.fill('#phrase', 't');
         await inView('#phrase');
         await inView('#apply');
@@ -536,6 +686,7 @@ async function checkDictation(page, url) {
     // An Android keyboard can dismiss its mic without sending the page any text or error.
     await field.tap();
     assert.match(await page.textContent('#status'), /no text yet/i);
+    assert.ok(await page.isVisible('#settings svg'), 'The icon-only settings button must keep its label');
     assert.match(await page.textContent('#guide'), /Android.*Apps.*Gboard.*Permissions.*Microphone/);
     assert.ok(await page.isVisible('#phrase:focus'));
     const box = await field.boundingBox();
@@ -700,13 +851,15 @@ try {
     const standalone = pathToFileURL(resolve('build/Counter.html')).href;
     browser = process.argv.includes('--firefox') ? await firefox.launch()
         : await chromium.launch({ channel: 'chrome', chromiumSandbox: true });
-    for (const [check, url] of [[checkCounts, rootUrl], [checkCounts, standalone],
+    for (const [check, url] of [[checkModelSettings, rootUrl], [checkModelSettings, standalone],
+        [checkCounts, rootUrl], [checkCounts, standalone],
         [checkRecording, rootUrl], [checkRecording, standalone], [checkRecordingInterrupted, rootUrl],
         [checkBlockedMic, rootUrl], [checkDictation, rootUrl],
         [checkPermission, rootUrl], [checkSmallScreens, rootUrl],
         [checkCounter, rootUrl], [checkFallback, rootUrl], [checkListening, rootUrl],
         [checkDictation, standalone], [checkPermission, standalone], [checkCounter, standalone], [checkListening, standalone]]) {
-        const page = await browser.newPage({ viewport: mobile, hasTouch: true, reducedMotion: 'reduce' });
+        const context = await browser.newContext({ viewport: mobile, hasTouch: true, reducedMotion: 'reduce' });
+        const page = await context.newPage();
         page.setDefaultTimeout(7000);
         const errors = [];
         page.on('pageerror', e => errors.push(e.message));
@@ -718,7 +871,7 @@ try {
             console.error(check.name, errors, await page.textContent('body'));
             throw error;
         } finally {
-            await page.close();
+            await context.close();
         }
     }
 } finally {

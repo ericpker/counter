@@ -1,5 +1,6 @@
 import { Microphone } from './microphone.js';
 import { readCount } from './recognition.js';
+import { hasStoredModel, setupModelSettings } from './models.js';
 
 function recordingName(type) {
     const format = type.split(';')[0];
@@ -32,18 +33,18 @@ export function setupClips(sequence, confirm, stopLive) {
     // This hint survives reloads. The worker still checks the actual cache before a large download.
     const modelKey = 'counter.english.v1';
     let enabled = false;
-    try {
-        enabled = localStorage.getItem(modelKey) === 'ready';
-    } catch { /* Temporary browser session. */ }
+    let temporary = false;
 
     function rememberModel(ready) {
-        if (enabled === ready) return;
         enabled = ready;
         try {
             if (ready) localStorage.setItem(modelKey, 'ready');
             else localStorage.removeItem(modelKey);
-        } catch { /* Keep the preference in this page only. */ }
+            temporary = false;
+        } catch { temporary = true; }
     }
+
+    setupModelSettings(rememberModel, stopLive);
 
     function stopRecording(message) {
         mic?.stop();
@@ -67,6 +68,10 @@ export function setupClips(sequence, confirm, stopLive) {
     }
 
     function clear() {
+        // Another tab may have removed the model since the last preview.
+        try {
+            if (!temporary) enabled = localStorage.getItem(modelKey) === 'ready';
+        } catch { /* Keep the preference in this page only. */ }
         stopRecording(hint);
         stopReading(hint);
         if (clip) {
@@ -172,6 +177,14 @@ export function setupClips(sequence, confirm, stopLive) {
         read.textContent = 'Cancel';
         status.textContent = 'Checking audio…';
         try {
+            // A full localStorage can still allow reads. In a temporary session
+            // check for removal directly before fetching the runtime.
+            if (enabled && temporary && !await hasStoredModel()) {
+                if (request.signal.aborted) return;
+                rememberModel(false);
+                return stopReading('The saved model is missing. Download it again to continue.');
+            }
+            request.signal.throwIfAborted();
             const text = await readCount(clip, {
                 signal: request.signal,
                 download: !enabled,
@@ -180,7 +193,7 @@ export function setupClips(sequence, confirm, stopLive) {
                 },
             });
             if (request.signal.aborted) return;
-            rememberModel(text !== null);
+            if (text === null || !enabled) rememberModel(text !== null);
             if (text === null) return stopReading('The saved model is missing. Download it again to continue.');
             reading = sequence.read(text);
             if (!reading) {

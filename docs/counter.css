@@ -144,6 +144,8 @@ output {
 #clipTools { display: flex; gap: .6rem; flex: 1 0 auto; }
 #clipTools button { flex: 1 1 0; background: var(--panel); gap: .3rem; font-size: .92rem; padding-inline: .4rem; white-space: nowrap; }
 #clipTools svg { width: 1rem; height: 1rem; }
+#clipTools #settings { flex: 0 0 48px; padding: 0; }
+#clipTools #settings svg { display: block; width: 1.3rem; height: 1.3rem; }
 #recordClip svg { color: var(--rust); }
 #keyboard:not([hidden]) + #clipTools { flex-basis: 100%; }
 #level { width: 5rem; height: 1rem; margin-top: .4rem; }
@@ -161,7 +163,7 @@ output {
     width: 100%;
 }
 #phrase::placeholder { color: var(--muted); opacity: 1; }
-#apply { white-space: nowrap; min-width: 7.2rem; }
+#apply { flex: none; white-space: nowrap; min-width: 7.2rem; }
 dialog {
     color: inherit;
     background: var(--paper);
@@ -173,10 +175,18 @@ dialog {
 dialog::backdrop { background: rgb(24 19 12 / 45%); }
 form p { margin: .7rem 0 1.5rem; }
 form div { justify-content: end; }
-#clip { width: 24rem; padding: 1rem 1.25rem 1.25rem; max-height: 92dvh; }
-#clip header { padding: 0; border: 0; }
-#closeClip { padding: 0; width: 48px; margin-right: -.5rem; }
-#clip p { font-size: .94rem; color: var(--muted); }
+#clip, #settingsDialog { width: 24rem; padding: 1rem 1.25rem 1.25rem; max-height: 92dvh; }
+dialog header { padding: 0; border: 0; }
+#closeClip, #closeSettings { padding: 0; width: 48px; margin-right: -.5rem; }
+#clip p, #settingsDialog p { font-size: .94rem; color: var(--muted); }
+#settingsDialog h3 { margin: 1rem 0 .25rem; font-size: 1rem; }
+#settingsDialog h2 { font-size: 1.3rem; }
+#settingsDialog p { overflow-wrap: anywhere; }
+#settingsDialog p + p { margin-top: .4rem; }
+#settingsDialog #modelStatus { color: var(--ink); font-weight: 650; }
+#modelAction { width: 100%; margin-top: .75rem; }
+#modelAction:not(.strong) { background: var(--panel); }
+#removePrompt { margin-top: .75rem; }
 #clipSource { margin-top: 1rem; }
 #clipPreview { margin-top: .5rem; }
 #clip:has(#clipPreview:not([hidden])) #clipGuide,
@@ -214,7 +224,11 @@ form div { justify-content: end; }
     #add { grid-column: 2; grid-row: 1/4; width: min(90%, 42svh, 23rem); }
     .input { max-width: 33rem; }
     #mic { align-items: center; flex-direction: row; justify-content: space-between; }
-    #dictate { flex: 0 0 55%; }
+    #mic:has(#dictate:not([hidden])) .explanation { flex: 0 0 47%; min-width: 0; }
+    #clipTools { gap: .3rem; }
+    #clipTools button { padding-inline: .2rem; }
+    #dictate { flex: 1; }
+    #apply { font-size: .92rem; padding-inline: .5rem; }
 }
 @media (height < 610px) and (orientation: landscape) {
     main { padding: .55rem 1.25rem; gap: .5rem; }
@@ -252,7 +266,7 @@ form div { justify-content: end; }
 @media (width < 410px) {
     .feedback:has(#clipTools:not([hidden])) { column-gap: .25rem; }
     .feedback:has(#clipTools:not([hidden])) button { padding-inline: .25rem; font-size: .9rem; min-width: 48px; }
-    #status:not(:empty) ~ #keyboard[hidden] + #clipTools svg { display: none; }
+    #status:not(:empty) ~ #keyboard[hidden] + #clipTools button:not(#settings) svg { display: none; }
     #status:not(:empty) ~ #clipTools { gap: .25rem; }
 }
 @media (prefers-reduced-motion: reduce) {

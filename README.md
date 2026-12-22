@@ -25,7 +25,7 @@ If you say **28, 29, 20, 21**, Counter flags the first break after 29. Your tall
 
 After a sequence or two consecutive single numbers, Counter checks the next phrase against the last accepted count. A manual change, Undo or switching away from Speech starts fresh. The check uses the recognized words, so a missed word or a self-correction can change the suggestion.
 
-For typed counts, separate numbers with spaces or a comma and space. Use `1,234` for one thousand two hundred thirty-four. If dictation joins a run into `1234` or `99,100`, Counter asks which reading you meant unless the larger value is already the next expected count.
+For typed counts, separate numbers with spaces or a comma and space. Use `1,234` for one thousand two hundred thirty-four. Use plain spaces between grouped numbers, as in `123,124 123,125`. A list with mixed comma spacing may be read as a run of smaller numbers. If dictation joins a run into `1234` or `99,100`, Counter asks which reading you meant unless the larger value is already the next expected count.
 
 ### Record or open audio
 
@@ -37,7 +37,13 @@ On the [website](https://ericpker.github.io/counter/), choose **Speech**. Record
 
 **Saving is optional.** To keep a clip, tap **Save recording** before closing, recording again or setting the total. Otherwise the recording stays in memory only while the dialog is open. The browser chooses the recording format. Try a WAV file if a different device cannot decode it.
 
-**Download and read** requests about **44 MB** on first use. Counter gets a [Vosk browser runtime](https://www.npmjs.com/package/@lichess-org/vosk-browser/v/0.0.3) from jsDelivr and a [packaged copy](https://huggingface.co/Andesprit/vosk-small) of the [small US English model](https://alphacephei.com/vosk/models) from Hugging Face. The browser checks the files against pinned hashes. These hosts see download requests. Your clip and recognized words stay on the device. There is no API key or per-count fee.
+### Speech settings
+
+On the website or in the standalone file, open **Speech** and tap the gear beside **Open file**. Check whether the US English model is installed or choose **Download model** to prepare it before recording. Opening settings needs no microphone access. Once installed, Counter reads future clips automatically and shows a preview before changing the tally.
+
+The **44 MB** download includes a [Vosk browser runtime](https://www.npmjs.com/package/@lichess-org/vosk-browser/v/0.0.3) from jsDelivr and a [packaged copy](https://huggingface.co/Andesprit/vosk-small) of the [small US English model](https://alphacephei.com/vosk/models) from Hugging Face. The browser checks the files against pinned hashes. These hosts see download requests. Your clip and recognized words stay on the device. There is no API key or per-count fee.
+
+The unpacked model occupies about **71 MB** in the browser’s site data (IndexedDB). It is separate from files you save in Downloads. The live site, standalone page and other browsers can each have a separate copy. **Remove model → Remove** clears this copy and its automatic reading preference. The tally, saved recordings and other site data stay in place. You can download the model again later.
 
 Counter remembers a successful setup on this browser. It can reuse the cached runtime and the model in IndexedDB. If the model is missing, Counter asks before downloading it again. The runtime may need a connection if its browser cache expires. WebAssembly, storage and enough memory are required. If recognition fails, you can still save a recording or type the number. Check for similar sounds such as “eighteen” and “eighty”.
 
@@ -113,7 +119,7 @@ node test/browser.mjs
 
 For Firefox, install it with `node node_modules/playwright/cli.js install firefox` and run `node test/browser.mjs --firefox`. The browser tests use a temporary loopback address, synthetic sound, a working audio output (a silent sink works) and simulated speech results. They exercise recording, download, file selection and decoding on the served site and portable file without downloading a model.
 
-For a separate model check, use **Speech → Open file** with a short synthetic English WAV saying “twenty one”. In a fresh profile check that external requests begin only on **Download and read** and carry no audio. Confirm 21 and undo. Reload and reopen the file. Check the preview appears automatically. Repeat with silence and check the tally stays unchanged.
+For a separate model check, use **Speech → Open file** with a short synthetic English WAV saying “twenty one”. In a fresh profile check that external requests begin only on **Download and read** or **Download model** and carry no audio. Confirm 21 and undo. Reload and reopen the file. Check the preview appears automatically. Repeat with silence and check the tally stays unchanged. Open **Speech settings**, remove the model and reopen the clip. Check that Counter asks before downloading again.
 
 ## Phone checks
 

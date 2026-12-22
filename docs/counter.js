@@ -303,7 +303,7 @@ undo.addEventListener('click', () => {
 document.addEventListener('keydown', event => {
     if (event.key !== ' ' && event.key !== 'Enter') return;
     if (event.repeat) event.preventDefault();
-    else if (event.key === ' ' && event.target === document.body && !dialog.open && !clip.open) {
+    else if (event.key === ' ' && event.target === document.body && !document.querySelector('dialog[open]')) {
         event.preventDefault();
         add.click();
     }

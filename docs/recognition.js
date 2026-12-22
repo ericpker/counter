@@ -1,8 +1,8 @@
 import { countWords } from './inputs.js';
 
-// Download only after Read count. Pin the worker, WebAssembly and English model separately.
+// Download only by request. Pin the worker, WebAssembly and English model separately.
 const runtime = 'https://cdn.jsdelivr.net/npm/@lichess-org/vosk-browser@0.0.3/dist/';
-const model = 'https://huggingface.co/Andesprit/vosk-small/resolve/4d38d0a236510fb9877d125f2d79e7e6d8edd4a5/vosk-model-small-en-us-0.15.tar.gz';
+export const model = 'https://huggingface.co/Andesprit/vosk-small/resolve/4d38d0a236510fb9877d125f2d79e7e6d8edd4a5/vosk-model-small-en-us-0.15.tar.gz';
 const modelHash = 'sha256-NcM53lcto/uKUta4JnwoLfaD83DTap96ZhzUR+FVlNw=';
 const sampleRate = 16000;
 // Let the recognizer report unsupported words rather than forcing them into a valid count.
@@ -66,6 +66,7 @@ function recognize(worker, wasmUrl, samples, signal, progress) {
             if (data?.event === 'error') return reject(Error('Recognition failed'));
             if (data?.event === 'missingModel') return resolve(null);
             if (data?.event === 'load') {
+                if (!samples) return resolve(true);
                 progress('Reading count…');
                 const recognizerId = 'count';
                 worker.postMessage({ action: 'create', recognizerId, sampleRate, grammar });
@@ -79,13 +80,20 @@ function recognize(worker, wasmUrl, samples, signal, progress) {
     });
 }
 
-export async function readCount(clip, { signal, progress, download }) {
-    const samples = await samplesFrom(clip);
+export async function readCount(clip, options) {
+    return runModel(await samplesFrom(clip), options);
+}
+
+export function installModel(signal) {
+    return runModel(null, { signal, download: true });
+}
+
+async function runModel(samples, { signal, progress, download }) {
     signal.throwIfAborted();
     if (!window.Worker || !window.WebAssembly || !('integrity' in Request.prototype)) {
         throw Error('Local recognition is unavailable here. Try a recent browser or enter the count by hand.');
     }
-    progress('Loading English speech model…');
+    progress?.('Loading English speech model…');
     let worker, scriptUrl, wasmUrl;
     try {
         const [script, wasm] = await Promise.all([
