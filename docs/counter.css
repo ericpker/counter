@@ -72,7 +72,7 @@ svg {
     flex-shrink: 0;
 }
 button:disabled { opacity: .46; cursor: default; }
-button:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 button:active:enabled { transform: scale(.96); }
 @media (hover: hover) {
     button:hover:enabled { filter: brightness(.94); }
@@ -138,11 +138,13 @@ output {
 .feedback { flex-wrap: wrap; }
 #status:empty { display: none; }
 #status:not(:empty) { font-weight: 650; margin-top: .4rem; }
-#undo, #keyboard { color: var(--rust); text-decoration: underline; }
-#keyboard { padding-inline: .25rem; }
+#undo, #keyboard, #openClip, #saveAudio { color: var(--rust); text-decoration: underline; }
+#keyboard, #openClip { padding-inline: .25rem; }
+.feedback:has(#openClip:not([hidden])) { row-gap: 0; }
+#keyboard:not([hidden]) + #openClip { flex-basis: 100%; justify-content: flex-start; }
 #level { width: 5rem; height: 1rem; margin-top: .4rem; }
 #listen { min-width: 11rem; white-space: nowrap; }
-#listen[data-active] { background: var(--orange); color: #23201d; }
+#listen[data-active], #record[data-active] { background: var(--orange); color: #23201d; }
 #dictate { display: flex; gap: .6rem; min-width: 0; }
 #phrase {
     background: var(--panel);
@@ -167,6 +169,25 @@ dialog {
 dialog::backdrop { background: rgb(24 19 12 / 45%); }
 form p { margin: .7rem 0 1.5rem; }
 form div { justify-content: end; }
+#clip { width: 24rem; padding: 1rem 1.25rem 1.25rem; max-height: 92dvh; }
+#clip header { padding: 0; border: 0; }
+#closeClip { padding: 0; width: 48px; margin-right: -.5rem; }
+#clip p { font-size: .94rem; color: var(--muted); }
+#clipSource { margin-top: 1rem; }
+#clipPreview { margin-top: .5rem; }
+#clip:has(#clipPreview:not([hidden])) #clipGuide,
+#clip:has(#setClip:not([hidden])) #downloadInfo,
+#clip:has(#record[data-active]) #clipLimits { display: none; }
+.clipActions { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
+#clipSource .clipActions { margin-bottom: .8rem; }
+#clipSource button { flex: auto; }
+#openAudio { background: var(--panel); }
+#playback { display: block; width: 100%; }
+#saveAudio { display: flex; align-items: center; min-height: 48px; font-weight: 600; }
+#discardClip { padding-inline: .3rem; }
+#clip #clipStatus:empty { display: none; }
+#clip #clipStatus { margin-top: .75rem; font-weight: 650; color: var(--ink); overflow-wrap: anywhere; }
+#readClip, #setClip { width: 100%; margin-top: .85rem; }
 @media (width >= 34rem) and (orientation: landscape), (width >= 56rem) {
     main { width: min(100%, 59rem); min-height: min(100svh, 63rem); padding: 2rem 3rem; gap: 2rem; }
     header { padding-bottom: 1rem; border-bottom: 1px solid var(--edge); }
@@ -191,6 +212,9 @@ form div { justify-content: end; }
     header { padding: 0; border: 0; }
     .face { gap: .6rem; }
     #subtract { min-height: 44px; }
+    #clip { width: 36rem; max-width: 95vw; max-height: 96dvh; padding-block: .4rem .7rem; }
+    #clipPreview { margin-top: 0; }
+    #clip #clipStatus, #readClip, #setClip { margin-top: .4rem; }
 }
 @media (height < 900px) {
     .feedback { min-height: 52px; }

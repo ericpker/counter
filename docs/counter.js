@@ -1,12 +1,15 @@
 import { spokenTotal } from './inputs.js';
 import { Microphone, micBlocked, unavailable } from './microphone.js';
+import { setupClips } from './clips.js';
 
 const byId = id => document.getElementById(id);
 const add = byId('add');
 const subtract = byId('subtract');
 const reset = byId('reset');
 const total = byId('total');
-const dialog = document.querySelector('dialog');
+const dialog = byId('resetDialog');
+const openClip = byId('openClip');
+const clip = byId('clip');
 const methods = document.querySelectorAll('[data-mode]');
 const mic = byId('mic');
 const listen = byId('listen');
@@ -125,6 +128,7 @@ function showControls(useKeyboard = false) {
     const reason = unavailable(mode);
     const typing = mode === 'speech' && (useKeyboard || Boolean(reason));
     keyboard.hidden = mode !== 'speech' || Boolean(reason);
+    openClip.hidden = mode !== 'speech';
     keyboard.textContent = typing ? 'Use browser mic' : 'Use keyboard';
     dictate.hidden = !typing;
     listen.hidden = typing || Boolean(reason);
@@ -155,7 +159,7 @@ function choose(next) {
 }
 
 function start() {
-    if (document.hidden || dialog.open || mic.hidden || listen.hidden) return;
+    if (document.hidden || dialog.open || clip.open || mic.hidden || listen.hidden) return;
     permissionCheck = null;
     previous = null;
     undo.hidden = true;
@@ -199,6 +203,11 @@ dialog.addEventListener('close', () => {
 });
 for (const button of methods) button.addEventListener('click', () => choose(button.dataset.mode));
 listen.addEventListener('click', () => session ? stop() : start());
+const showClips = setupClips(confirmTotal);
+openClip.addEventListener('click', () => {
+    if (session) stop();
+    showClips();
+});
 keyboard.addEventListener('click', () => {
     stop();
     clearDraft();
@@ -229,17 +238,19 @@ phrase.addEventListener('focus', event => {
 });
 phrase.addEventListener('input', previewCount);
 phrase.addEventListener('compositionend', previewCount);
-dictate.addEventListener('submit', event => {
-    event.preventDefault();
-    if (document.hidden || dialog.open || mic.hidden || dictate.hidden || apply.disabled) return;
-    const number = spokenTotal(phrase.value);
-    if (number === null) return;
+function confirmTotal(number) {
+    if (number === null || document.hidden || dialog.open || clip.open || mode !== 'speech') return;
     if (number === count) clearDraft();
     else applySpeech(number);
     status.textContent = 'Set to ' + number + '.';
     if (undo.hidden) phrase.blur();
     else undo.focus({ preventScroll: true });
     mic.scrollIntoView({ block: 'nearest' });
+}
+dictate.addEventListener('submit', event => {
+    event.preventDefault();
+    if (dictate.hidden || apply.disabled) return;
+    confirmTotal(spokenTotal(phrase.value));
 });
 undo.addEventListener('click', () => {
     if (previous !== null) change(previous);
@@ -249,7 +260,7 @@ undo.addEventListener('click', () => {
 document.addEventListener('keydown', event => {
     if (event.key !== ' ' && event.key !== 'Enter') return;
     if (event.repeat) event.preventDefault();
-    else if (event.key === ' ' && event.target === document.body && !dialog.open) {
+    else if (event.key === ' ' && event.target === document.body && !dialog.open && !clip.open) {
         event.preventDefault();
         add.click();
     }

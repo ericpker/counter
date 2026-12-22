@@ -10,7 +10,8 @@ import '../tool/standalone.mjs';
 const root = await realpath('docs');
 const types = { html: 'text/html', svg: 'image/svg+xml', css: 'text/css', js: 'text/javascript' };
 const files = new Map();
-for (const name of ['index.html', 'icon.svg', 'counter.css', 'counter.js', 'inputs.js', 'microphone.js', 'meter.js']) {
+for (const name of ['index.html', 'icon.svg', 'counter.css', 'counter.js', 'inputs.js', 'microphone.js',
+    'recognition.js', 'clips.js', 'meter.js']) {
     const path = join(root, name);
     assert.equal(await realpath(path), path, 'Unexpected symlink');
     files.set('/counter/' + name, { body: await readFile(path), type: types[name.split('.').pop()] });
@@ -132,6 +133,136 @@ function installTestInputs() {
         }
     }
     Object.defineProperty(window, 'SpeechRecognition', { value: Speech });
+}
+
+// Keep CI offline. Only the downloaded Vosk code is simulated. Record and decode in the browser.
+function installClipEngine() {
+    window.downloads = 0;
+    window.reading = 'offline';
+    const original = window.fetch;
+    window.fetch = async (url, options) => {
+        if (!String(url).startsWith('https://cdn.jsdelivr.net/')) return original(url, options);
+        window.downloads++;
+        if (!options.integrity || options.credentials !== 'omit' || window.reading === 'offline') {
+            throw Error('Download blocked');
+        }
+        return new Response('fixture');
+    };
+    window.Worker = class {
+        constructor() { window.engine = this; }
+        postMessage(message) {
+            if (message.action === 'load') this.onmessage({ data: { event: 'load' } });
+            if (message.action === 'audioChunk') {
+                window.hasSamples = message.sampleRate === 16000 && message.data.some(v => Math.abs(v) > 1000);
+            }
+            if (message.action === 'retrieveFinalResult' && window.reading !== 'pending') {
+                this.reply(window.reading);
+            }
+        }
+        reply(text) { this.onmessage({ data: { event: 'result', result: { text } } }); }
+        terminate() { this.stopped = true; }
+    };
+}
+
+async function checkRecording(page, url) {
+    await page.addInitScript(installTestInputs);
+    await page.addInitScript(installClipEngine);
+    await page.goto(url);
+    await page.tap('#add');
+    assert.ok(await page.isHidden('#openClip'));
+    await page.tap('[data-mode=speech]');
+    const clips = page.getByRole('button', { name: 'Record or open audio' });
+    assert.ok(await clips.isVisible(), 'Speech needs a way to record or choose audio without the keyboard');
+    await page.tap('#listen');
+    await clips.tap();
+    await page.evaluate(() => window.requests[0].send('nine'));
+    assert.ok(await page.evaluate(() => window.requests[0].aborted));
+    assert.equal(await page.evaluate(() => window.calls), 0);
+    await page.evaluate(() => { window.fakeGet = 'deny'; });
+    await page.tap('#record');
+    assert.match(await page.textContent('#clipStatus'), /blocked/);
+    assert.ok(await page.isEnabled('#openAudio'));
+
+    await page.evaluate(() => { window.fakeGet = 'ready'; });
+    await page.tap('#record');
+    await page.waitForSelector('#record[data-active]');
+    assert.ok(await page.isDisabled('#openAudio'));
+    await page.evaluate(() => window.bursts());
+    await page.tap('#record');
+    await page.waitForSelector('#saveAudio:visible');
+    assert.equal(await page.evaluate(() => window.tracks[0].readyState), 'ended');
+    assert.equal(await page.textContent('#total'), '1');
+    await page.evaluate(() => window.testAudio.close());
+    const downloading = page.waitForEvent('download');
+    await page.tap('#saveAudio');
+    const saved = await downloading;
+    const buffer = await readFile(await saved.path());
+    assert.ok(buffer.length > 1000);
+    assert.equal(await page.evaluate(() => window.downloads), 0);
+    await page.tap('#readClip');
+    await page.waitForFunction(() => document.querySelector('#clipStatus').textContent.includes('connection'));
+    assert.ok(await page.isVisible('#saveAudio'));
+    assert.ok(await page.isHidden('#setClip'));
+    await page.keyboard.press('Escape');
+    assert.equal(await page.getAttribute('#playback', 'src'), null);
+
+    await clips.tap();
+    const chooser = page.waitForEvent('filechooser');
+    await page.tap('#openAudio');
+    await (await chooser).setFiles({ name: saved.suggestedFilename(), mimeType: 'audio/' +
+        saved.suggestedFilename().split('.').pop(), buffer });
+    assert.ok(await page.isHidden('#saveAudio'));
+    await page.evaluate(() => { window.reading = 'pending'; });
+    await page.tap('#readClip');
+    await page.waitForFunction(() => window.hasSamples);
+    await page.tap('#readClip');
+    assert.ok(await page.evaluate(() => window.engine.stopped));
+    await page.evaluate(() => { window.engine.reply('eight'); window.reading = '[unk] five'; });
+    assert.ok(await page.isHidden('#setClip'));
+    await page.tap('#readClip');
+    await page.waitForFunction(() => document.querySelector('#clipStatus').textContent.includes('No clear count'));
+    assert.ok(await page.isHidden('#setClip'));
+    await page.evaluate(() => { window.reading = 'twenty one'; });
+    await page.tap('#readClip');
+    await page.waitForSelector('#setClip:visible');
+    assert.equal(await page.textContent('#setClip'), 'Set to 21');
+    assert.equal(await page.textContent('#total'), '1');
+    assert.equal(await page.evaluate(() => window.calls), 2);
+    await preview(page, 'recorded-count');
+    await page.tap('#setClip');
+    assert.ok(await page.isHidden('#clip'));
+    assert.equal(await page.textContent('#total'), '21');
+    await page.tap('#undo');
+    assert.equal(await page.textContent('#total'), '1');
+}
+
+async function checkRecordingInterrupted(page, url) {
+    await page.addInitScript(installTestInputs);
+    await page.goto(url);
+    await page.tap('[data-mode=speech]');
+    await page.tap('#openClip');
+    await page.evaluate(() => { window.fakeGet = 'delay'; });
+    await page.tap('#record');
+    await page.waitForFunction(() => window.resolveMic);
+    await page.tap('#closeClip');
+    await page.evaluate(() => window.resolveMic());
+    await page.waitForFunction(() => window.tracks[0].readyState === 'ended');
+    await page.evaluate(() => { window.testAudio.close(); window.fakeGet = 'ready'; });
+    await page.tap('#openClip');
+    await page.tap('#record');
+    await page.waitForSelector('#record[data-active]');
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    assert.equal(await page.evaluate(() => window.tracks.at(-1).readyState), 'ended');
+    await page.evaluate(() => window.testAudio.close());
+    await page.tap('#openClip');
+    assert.ok(await page.isHidden('#saveAudio'));
+    await page.setInputFiles('#audioFile', { name: 'empty.wav', mimeType: 'audio/wav', buffer: Buffer.alloc(0) });
+    assert.match(await page.textContent('#clipStatus'), /nonempty/);
+    assert.ok(await page.isHidden('#readClip'));
+    await page.tap('#closeClip');
+    await page.tap('[data-mode=sounds]');
+    assert.ok(await page.isHidden('#openClip'));
+    assert.equal(await page.textContent('#total'), '0');
 }
 
 async function checkListening(page, url) {
@@ -302,6 +433,7 @@ async function checkSmallScreens(page, url) {
         await page.goto(url);
         await page.click('[data-mode=speech]');
         await inView('#listen');
+        await inView('#openClip');
         await page.click('#listen');
         await inView('#listen');
         await page.evaluate(() => window.requests[0].send('four'));
@@ -468,7 +600,8 @@ try {
     const standalone = pathToFileURL(resolve('build/Counter.html')).href;
     browser = process.argv.includes('--firefox') ? await firefox.launch()
         : await chromium.launch({ channel: 'chrome', chromiumSandbox: true });
-    for (const [check, url] of [[checkBlockedMic, rootUrl], [checkDictation, rootUrl],
+    for (const [check, url] of [[checkRecording, rootUrl], [checkRecording, standalone], [checkRecordingInterrupted, rootUrl],
+        [checkBlockedMic, rootUrl], [checkDictation, rootUrl],
         [checkPermission, rootUrl], [checkSmallScreens, rootUrl],
         [checkCounter, rootUrl], [checkFallback, rootUrl], [checkListening, rootUrl],
         [checkDictation, standalone], [checkPermission, standalone], [checkCounter, standalone], [checkListening, standalone]]) {

@@ -31,3 +31,10 @@ local.properties
 
 # Web tooling
 node_modules/
+
+# Local recording trials
+*.ogg
+*.webm
+*.m4a
+*.wav
+*.mp3

@@ -18,6 +18,7 @@ export class SoundGate {
 
 const small = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
 const tens = 'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
+export const countWords = [...small, ...tens];
 
 // Match whole, final results only. Noise, commands and zero cannot reset a tally.
 export function spokenTotal(text) {

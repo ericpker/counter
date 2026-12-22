@@ -40,6 +40,7 @@ export class Microphone {
     async start(mode) {
         try {
             if (mode === 'speech') this.speech();
+            else if (mode === 'record') await this.record();
             else await this.sounds();
         } catch {
             this.finish(mode === 'speech' ? 'Could not start speech recognition. Try the keyboard.'
@@ -51,6 +52,7 @@ export class Microphone {
         if (this.closed) return;
         this.closed = true;
         clearTimeout(this.timer);
+        if (this.recorder?.state === 'recording') this.recorder.stop();
         this.stream?.getTracks().forEach(track => track.stop());
         this.node?.port.close();
         this.node?.disconnect();
@@ -58,13 +60,14 @@ export class Microphone {
         this.recognizer?.abort();
     }
 
-    finish(message, number) {
+    finish(message, result) {
         if (this.closed) return;
         this.stop();
-        this.callbacks.end(message, number);
+        this.callbacks.end(message, result);
     }
 
     async requestMicrophone() {
+        this.timer = setTimeout(() => this.finish('No response. ' + micHelp()), 30000);
         let stream;
         try {
             stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -94,7 +97,6 @@ export class Microphone {
     async sounds() {
         const context = this.context = new Audio();
         // Start both from the button press. Audio startup can wait on mic permission.
-        this.timer = setTimeout(() => this.finish('No response. ' + micHelp()), 30000);
         await Promise.all([this.requestMicrophone(), context.resume()]);
         if (this.closed) return;
         await context.audioWorklet.addModule(new URL('meter.js', import.meta.url));
@@ -116,6 +118,35 @@ export class Microphone {
         context.createMediaStreamSource(this.stream).connect(node);
         node.connect(context.destination); // The processor leaves its output silent.
         this.callbacks.ready();
+    }
+
+    async record() {
+        await this.requestMicrophone();
+        if (this.closed) return;
+        const recorder = this.recorder = new MediaRecorder(this.stream);
+        const parts = [];
+        recorder.ondataavailable = event => {
+            if (!this.closed && event.data.size) parts.push(event.data);
+        };
+        recorder.onerror = () => this.finish('Recording failed. Try again or open an audio file.');
+        recorder.onstop = () => {
+            if (this.closed) return;
+            if (!parts.length) return this.finish('Recording was empty. Try again.');
+            this.finish('', new Blob(parts, { type: parts[0].type || recorder.mimeType }));
+        };
+        recorder.start();
+        clearTimeout(this.timer);
+        this.timer = setTimeout(() => this.finishRecording(), 15000);
+        this.callbacks.ready();
+    }
+
+    // Stop the mic now. The browser sends the last audio data before its stop event.
+    finishRecording() {
+        if (this.closed || this.recorder?.state !== 'recording') return;
+        clearTimeout(this.timer);
+        this.recorder.stop();
+        this.stream.getTracks().forEach(track => track.stop());
+        this.timer = setTimeout(() => this.finish('Could not finish recording. Try again.'), 5000);
     }
 
     speech() {

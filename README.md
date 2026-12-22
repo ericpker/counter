@@ -8,16 +8,28 @@ One tally with a large **+** button, **Subtract one** and a confirmed reset. The
 | --- | --- | --- |
 | Tap | Add or correct a count | Tap, click or activate the focused button with a keyboard |
 | Sounds | Count separate bursts through the microphone | Same behavior in browsers with Web Audio and microphone access |
-| Speech | Set the total from one spoken count | Dictate or type with your keyboard, or use browser speech recognition where available |
+| Speech | Set the total from one spoken count | [Record or open audio](#record-or-open-audio), dictate or type, or use live browser recognition where available |
 | Volume buttons | Optional Up to add and Down to subtract | Left to the operating system |
 
 ## Count by ear
 
-For direct microphone input, choose **Sounds** or **Speech** and press **Start listening**. Choosing the mode alone never requests microphone access. Tap **Stop** to cancel. Changing modes, leaving the screen or opening Reset ends capture. Listening never starts automatically on return.
+For live microphone input, choose **Sounds** or **Speech** and press **Start listening** where available. Choosing the mode alone never requests microphone access. Tap **Stop** to cancel live listening. Changing modes, leaving the screen or opening Reset ends capture. Listening never starts automatically on return.
 
 - **Sounds** adds one for each distinct burst. Try four taps with a short pause between them. A steady tone counts once. Noise, echoes and connected syllables can affect the result. Audio levels are processed on the device. Counter keeps no recording.
 - **Speech** listens for one phrase in English, then stops. Say “one two three four” to set the total to 4, or “twenty one” to set it to 21. **Undo** restores the previous total. A manual change cancels pending speech. Names, commands, zero and unrecognized phrases leave the count alone. The trial supports 1–99. Recognition can join digits, so check the result.
-- The device or browser may send speech audio to its recognition service. Android requests offline recognition when possible. Counter saves only the total. For local audio processing, choose **Sounds**.
+- Live speech recognition may send audio to a device or browser service. Android requests offline recognition when possible. For on-device processing in the browser, use **Sounds** for distinct noises or **Record or open audio** for spoken counts.
+
+### Record or open audio
+
+On the [website](https://ericpker.github.io/counter/), choose **Speech → Record or open audio**. This works independently of keyboard dictation and the browser’s live speech service.
+
+1. Tap **Record**, say “twenty one” and tap **Stop**. Capture ends after 15 seconds. Or use **Open file** for an existing audio clip up to 30 seconds and 5 MB. Opening a file needs no mic access.
+2. Play the clip to check it. To keep a new recording for later, choose **Save recording** before closing, discarding or setting the total. Otherwise the recording stays in memory only while the dialog is open. The browser chooses the recording format. Try a WAV file if a different device cannot decode it.
+3. Tap **Read count**. Check the words and the proposed number, then tap **Set to 21**. A sequence such as “one two three four” proposes 4. **Undo** restores the earlier tally. If the preview looks wrong, close it and type the count or try another recording.
+
+Only **Read count** downloads speech tools, about **44 MB** on first use. Counter requests a [Vosk browser runtime](https://www.npmjs.com/package/@lichess-org/vosk-browser/v/0.0.3) from jsDelivr and a [packaged copy](https://huggingface.co/Andesprit/vosk-small) of the [small US English model](https://alphacephei.com/vosk/models) from Hugging Face. The browser checks the files against pinned hashes. These hosts see download requests. Your clip and recognized words stay on the device. There is no API key or per-count fee.
+
+The browser can cache the runtime and keep the model in IndexedDB. A new browser, private browsing, limited storage or cleared site data can require another download. The model needs WebAssembly and enough memory. If loading fails, you can still save a recording or type the number. This experiment targets short English counts from 1 to 99. It can confuse similar sounds such as “eighteen” and “eighty”.
 
 ### Keyboard dictation
 
@@ -42,7 +54,7 @@ If the mic is blocked and no prompt appears on Android, check the browser app fi
 2. Return to Counter, press **Start listening** and allow the site when prompted. A normal reload can clear a temporary block.
 3. If still blocked in Firefox, open **Settings → Site settings** (called **Site permissions** in some versions). Choose **Microphone → Ask to allow**. Under **Exceptions**, check `ericpker.github.io` and remove any microphone block. Retry without clearing site data so you keep your count.
 
-Microphone access lets **Sounds** count separate noises. For spoken numbers in Firefox for Android, use [keyboard dictation](#keyboard-dictation) or the [Android app](#android).
+The same browser and site permissions apply to **Record**. For spoken numbers in Firefox for Android, try [recording or opening a file](#record-or-open-audio), [keyboard dictation](#keyboard-dictation) or the [Android app](#android).
 
 ## Android
 
@@ -89,7 +101,9 @@ node --test test/*.test.mjs
 node test/browser.mjs
 ```
 
-For Firefox, install it with `node node_modules/playwright/cli.js install firefox` and run `node test/browser.mjs --firefox`. The browser tests use a temporary loopback address, a synthetic sound stream, a working audio output (a silent sink works) and simulated speech events. They check the served site and portable file. Real speech recognition accuracy and physical key routing require a device.
+For Firefox, install it with `node node_modules/playwright/cli.js install firefox` and run `node test/browser.mjs --firefox`. The browser tests use a temporary loopback address, synthetic sound, a working audio output (a silent sink works) and simulated speech results. They exercise recording, download, file selection and decoding on the served site and portable file without downloading a model.
+
+For a separate model check, open a short synthetic English WAV saying “twenty one” in **Record or open audio**. Check in browser network tools that external downloads begin only on **Read count** and contain no audio. Confirm 21 and undo. Repeat with silence and check the tally stays unchanged.
 
 ## Phone checks
 
@@ -98,3 +112,4 @@ For Firefox, install it with `node node_modules/playwright/cli.js install firefo
 3. In each client, start **Sounds** and make four separated taps. Try a continuous sound. Stop and verify the microphone indicator clears. Try denial, retry and switching away while listening.
 4. In the app or a supported browser, try **Speech** with “one two three four”, check for 4 and tap Undo. Confirm you can cancel before a result, adjust manually and see Stop in portrait and landscape.
 5. In Firefox for Android, try [keyboard dictation](#keyboard-dictation). The tally should stay unchanged until you confirm. Verify **Undo**, then switch to **Sounds**.
+6. Try [Record or open audio](#record-or-open-audio). Save a count, close the dialog, reopen the file and read it. Check mic release, download time, preview and Undo. Try switching apps during recording and canceling a read.
