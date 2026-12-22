@@ -49,6 +49,12 @@ internal class Microphone(
             val session = current?.takeIf { it.mode == "record" && it.id == id }
             when (call.method) {
                 "start" -> result.success(id != null && start(id, "record"))
+                "startStream" -> {
+                    val streamId = call.argument<Int>("id")
+                    val words = call.argument<List<String>>("vocabulary")
+                    result.success(streamId != null && !words.isNullOrEmpty() &&
+                        start(streamId, "record", words))
+                }
                 "finish" -> {
                     if (session?.started == true) session.finishing = true
                     else session?.finish("end", "interrupted")
@@ -64,10 +70,10 @@ internal class Microphone(
         }
     }
 
-    private fun start(id: Int, mode: String): Boolean {
+    private fun start(id: Int, mode: String, streamWords: List<String>? = null): Boolean {
         if (requesting || current != null || !foreground()) return false
         recordings.discard()
-        val session = Session(id, mode)
+        val session = Session(id, mode, streamWords)
         current = session
         if (activity.checkSelfPermission(RECORD_AUDIO) == PERMISSION_GRANTED) {
             onForeground()
@@ -109,7 +115,9 @@ internal class Microphone(
         worker.shutdown()
     }
 
-    private inner class Session(val id: Int, val mode: String) : RecognitionListener {
+    private inner class Session(
+        val id: Int, val mode: String, private val streamWords: List<String>?,
+    ) : RecognitionListener {
         var started = false
         @Volatile var finishing = false
         @Volatile private var closed = false
@@ -118,6 +126,16 @@ internal class Microphone(
 
         fun begin() {
             started = true
+            if (streamWords != null) {
+                recordings.stream(id, streamWords, { !closed }, ::captureStream) { error ->
+                    if (error != null) finish("end", error)
+                    else {
+                        close()
+                        recordChannel.invokeMethod("finished", id)
+                    }
+                }
+                return
+            }
             if (mode == "sounds" || mode == "record") {
                 worker.execute {
                     try {
@@ -148,10 +166,22 @@ internal class Microphone(
             }
         }
 
+        private fun recordReady() {
+            main.post { if (!closed) recordChannel.invokeMethod("ready", id) }
+        }
+
+        private fun captureStream(emit: (ShortArray) -> Unit) = worker.submit {
+            SoundCapture.stream(
+                active = { !closed && !finishing && !Thread.currentThread().isInterrupted },
+                ready = ::recordReady,
+                deliver = emit,
+            )
+        }
+
         private fun captureClip() {
             val samples = SoundCapture.record(
                 active = { !closed && !finishing },
-                ready = { main.post { if (!closed) recordChannel.invokeMethod("ready", id) } },
+                ready = ::recordReady,
             )
             main.post {
                 if (closed) return@post

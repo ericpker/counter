@@ -58,6 +58,25 @@ internal class Recordings(
         channel.setMethodCallHandler(null)
     }
 
+    fun stream(
+        id: Int, words: List<String>, active: () -> Boolean,
+        start: StartCapture, end: (String?) -> Unit,
+    ) {
+        // Keep the model open on the same serialized worker as clip reads and removal.
+        schedule(active, {
+            if (!model.ready()) throw MissingModel()
+            SpeechStream(active) { event, text ->
+                main.post {
+                    if (!disposed && active()) {
+                        channel.invokeMethod(event, mapOf("id" to id, "text" to text))
+                    }
+                }
+            }.listen(model.directory, words, start)
+        }) { _, failure ->
+            if (active()) end(if (failure == "failed") "unavailable" else failure)
+        }
+    }
+
     fun handle(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "play" -> {
@@ -111,6 +130,14 @@ internal class Recordings(
     private fun onWorker(
         result: MethodChannel.Result, active: () -> Boolean = { true }, task: () -> Any?,
     ) {
+        schedule(active, task) { value, error ->
+            if (error == null) result.success(value) else result.error(error, null, null)
+        }
+    }
+
+    private fun schedule(
+        active: () -> Boolean, task: () -> Any?, complete: (Any?, String?) -> Unit,
+    ) {
         worker.execute {
             var failure: String? = null
             var value: Any? = null
@@ -118,6 +145,8 @@ internal class Recordings(
                 if (active()) value = task()
             } catch (_: MissingModel) {
                 failure = "missing"
+            } catch (_: SpeechStream.Overloaded) {
+                failure = "overloaded"
             } catch (_: Exception) {
                 failure = "failed"
             } catch (_: LinkageError) {
@@ -125,8 +154,7 @@ internal class Recordings(
             }
             main.post {
                 if (disposed) return@post
-                val error = if (active()) failure else "canceled"
-                if (error == null) result.success(value) else result.error(error, null, null)
+                complete(value, if (active()) failure else "canceled")
             }
         }
     }
