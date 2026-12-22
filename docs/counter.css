@@ -170,7 +170,8 @@ output {
     width: 24rem;
     min-width: 0;
     max-height: 92dvh;
-    padding: 1rem 1.2rem;
+    padding: 1rem min(1.2rem, 6vw);
+    container-type: inline-size;
 }
 #streamDialog[open] { display: flex; flex-direction: column; }
 #streamDialog:has(#streamLive:not([hidden])) { height: 24rem; }
@@ -187,6 +188,12 @@ output {
 #streamDialog #streamPartial { font-style: italic; }
 #streamDialog #streamIssue { color: var(--ink); font-weight: 600; max-height: 5.6rem; overflow: auto; }
 #streamDialog .countChoices { flex-shrink: 0; min-width: 0; border: 0; padding: 0; margin: 0; }
+#streamDialog .countChoices button { padding-block: min(.6rem, 3dvh); }
+/* Keep the transcript usable when a possible miscount offers three choices. */
+@container (width < 15rem) {
+    #streamDialog .countChoices { gap: .25rem; }
+    #streamDialog .countChoices button { padding: .2rem; margin-top: .2rem; }
+}
 /* A press begun while disabled must not click a newly enabled choice on release. */
 #streamDialog fieldset:disabled { pointer-events: none; }
 #streamDialog #stopStream { background: var(--orange); color: #23201d; }

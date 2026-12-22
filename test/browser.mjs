@@ -541,6 +541,20 @@ async function checkHandsFree(page, url) {
     await page.mouse.up();
     assert.equal(await page.textContent('#total'), '20');
     assert.ok(await page.isVisible('#streamDialog'));
+    // Enlarged six-digit choices must leave room to scroll and edit the transcript.
+    await page.evaluate(() => { document.documentElement.style.fontSize = '32px'; });
+    await page.fill('#streamPhrase', '999970 999980 999999');
+    assert.equal(await page.textContent('#alternativeStream'), 'Use 999990');
+    for (const [width, height] of [[568, 320], [320, 568]]) {
+        await page.setViewportSize({ width, height });
+        for (const control of ['#cancelStream', '#setStream', '#alternativeStream']) {
+            await checkInView(page, control);
+        }
+        assert.ok((await page.locator('#streamBody').boundingBox()).height >= 64);
+    }
+    await page.setViewportSize({ width: 568, height: 320 });
+    await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+    await page.fill('#streamPhrase', 'ten twenty forty');
     assert.equal(await page.textContent('#alternativeStream'), 'Use 30');
     await page.tap('#alternativeStream');
     assert.equal(await page.textContent('#total'), '30');
