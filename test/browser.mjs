@@ -580,16 +580,18 @@ async function checkLargeTextReview(page) {
         assert.ok((await page.locator('#streamBody').boundingBox()).height >= 64);
     }
     // An on-screen keyboard can leave less height than the choices alone.
-    await page.setViewportSize({ width: 320, height: 200 });
-    await transcript.evaluate(field => field.scrollIntoView({ block: 'center' }));
-    await transcript.press('Control+End');
-    await transcript.press('Backspace');
-    await page.keyboard.type('9');
-    assert.equal(await transcript.inputValue(), '999970 999980 999999');
-    assert.ok(await transcript.evaluate(field => {
-        const box = field.getBoundingClientRect();
-        return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === field;
-    }), 'Keep the editor visible while correcting a count');
+    for (const height of [200, 280]) {
+        await page.setViewportSize({ width: 320, height });
+        await transcript.evaluate(field => field.scrollIntoView({ block: 'center' }));
+        await transcript.press('Control+End');
+        await transcript.press('Backspace');
+        await page.keyboard.type('9');
+        assert.equal(await transcript.inputValue(), '999970 999980 999999');
+        assert.ok(await transcript.evaluate(field => {
+            const box = field.getBoundingClientRect();
+            return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === field;
+        }), 'Keep the editor visible while correcting a count');
+    }
     await page.setViewportSize({ width: 568, height: 320 });
     await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
     await transcript.fill(original);

@@ -203,7 +203,7 @@ output {
     #streamDialog output { font-size: min(2rem, 86cqi / var(--digits, 1)); display: inline; margin-left: .7rem; vertical-align: middle; }
 }
 /* With the keyboard open, scroll the whole review instead of squeezing the editor. */
-@media (height < 280px) {
+@media (height < 320px) {
     #streamDialog[open]:has(#streamTranscript:not([hidden])) { display: block; }
 }
 #clipTools button { background: var(--panel); gap: .3rem; font-size: .92rem; padding-inline: .4rem; white-space: nowrap; }
