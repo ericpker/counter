@@ -104,7 +104,7 @@ class _RecordingModelState extends State<RecordingModel> {
   Widget build(BuildContext context) {
     final info = switch (_state) {
       _ModelState.checking => 'Checking this device…',
-      _ModelState.missing => 'Download 41 MB from alphacephei.com to read recordings on this phone. Allow 115 MB free for setup.',
+      _ModelState.missing => 'Download 41 MB from alphacephei.com for speech recognition on this phone. Allow 115 MB free for setup.',
       _ModelState.installing => 'Downloading and checking the model…',
       _ModelState.ready =>
         'Ready in Counter’s private storage on this phone. Uses 71 MB.',

@@ -62,8 +62,8 @@ void main() {
       (calls.lastWhere((c) => c.method == 'start').arguments as Map)['id']
           as int;
 
-  Future<int> start(WidgetTester tester) async {
-    await tap(tester, 'Start listening');
+  Future<int> start(WidgetTester tester, {bool sounds = false}) async {
+    await tap(tester, sounds ? 'Start listening' : 'Quick phrase');
     final id = current();
     await event(tester, id, 'ready');
     expect(find.text('Listening…'), findsOneWidget);
@@ -101,7 +101,7 @@ void main() {
           return null;
         },
       );
-      await start(tester);
+      await start(tester, sounds: true);
       await tester.tap(find.byIcon(Icons.add));
       await tester.pumpAndSettle();
       await tap(tester, 'Subtract one');
@@ -126,14 +126,58 @@ void main() {
       expect(box.bottom, lessThanOrEqualTo(568), reason: text);
     }
 
-    visible('Start listening');
+    visible('Quick phrase');
+    visible('Hands-free');
     final id = await start(tester);
     visible('Stop');
     await event(tester, id, 'speech', 'one two');
     visible('Undo');
-    visible('Start listening');
+    visible('Quick phrase');
+    visible('Hands-free');
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'a Sounds action still on screen cannot open Quick phrase after a mode change',
+    (tester) async {
+      await open(tester);
+      await tap(tester, 'Sounds');
+      await tester.tap(find.text('Speech'));
+      // Release the second touch before Flutter redraws the new buttons.
+      await tester.tap(find.text('Start listening'));
+      await tester.pumpAndSettle();
+      expect(calls, isEmpty);
+      expect(find.text('Hands-free'), findsOneWidget);
+    },
+  );
+
+  for (final repaint in [false, true]) {
+    testWidgets(
+      'Stop cannot start another session after Quick phrase ends (repaint $repaint)',
+      (tester) async {
+        await open(tester);
+        await tap(tester, 'Speech');
+        final id = await start(tester);
+        final press = await tester.startGesture(
+          tester.getCenter(find.text('Stop')),
+        );
+        await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+          mic.name,
+          mic.codec.encodeMethodCall(
+            MethodCall('speech', {'id': id, 'data': 'add seven'}),
+          ),
+          (_) {},
+        );
+        if (repaint) await tester.pump();
+        await press.up();
+        await tester.pumpAndSettle();
+        expect(calls.where((c) => c.method == 'start'), hasLength(1));
+        expect(find.text('Hands-free'), findsOneWidget);
+        expect(find.text('Set to 7'), findsOneWidget);
+        expect(saved, 0);
+      },
+    );
+  }
 
   testWidgets('a sound session counts four bursts and discards stale levels', (
     tester,
@@ -141,7 +185,7 @@ void main() {
     await open(tester);
     await tap(tester, 'Sounds');
     expect(calls, isEmpty);
-    final id = await start(tester);
+    final id = await start(tester, sounds: true);
     final levels = Float64List.fromList([
       for (var i = 0; i < 4; i++) ...[
         ...List.filled(18, 0.0),
@@ -153,7 +197,7 @@ void main() {
     expect(find.text('4'), findsOneWidget);
     await tap(tester, 'Stop');
     expect(calls.last.method, 'stop');
-    final next = await start(tester);
+    final next = await start(tester, sounds: true);
     await event(tester, id, 'levels', levels);
     expect(saved, 4);
     await event(tester, next, 'levels', levels);
@@ -170,7 +214,7 @@ void main() {
     await open(tester);
     await tap(tester, 'Tens');
     await tap(tester, 'Sounds');
-    final id = await start(tester);
+    final id = await start(tester, sounds: true);
     final levels = Float64List.fromList([0.2, ...List.filled(17, 0.0), 0.3]);
     await event(tester, id, 'levels', levels);
     expect(saved, 20);
@@ -178,7 +222,7 @@ void main() {
     expect(calls.last.method, 'stop');
     await event(tester, id, 'levels', levels);
     expect(saved, 20);
-    await event(tester, await start(tester), 'levels', levels);
+    await event(tester, await start(tester, sounds: true), 'levels', levels);
     expect(saved, 22);
   });
 
@@ -202,7 +246,7 @@ void main() {
     await event(tester, again, 'speech', 'zero');
     expect(saved, 1);
     expect(find.text('Undo'), findsNothing);
-    expect(find.text('Start listening'), findsOneWidget);
+    expect(find.text('Quick phrase'), findsOneWidget);
   });
 
   testWidgets('check a miscount before saving, keep either result and undo', (
@@ -375,7 +419,7 @@ void main() {
     await event(tester, reset, 'speech', 'four');
     await tap(tester, 'Cancel');
     expect(saved, 1);
-    await tap(tester, 'Start listening');
+    await tap(tester, 'Quick phrase');
     final pending = current();
     await tap(tester, 'Tap');
     await event(tester, pending, 'ready');
@@ -395,7 +439,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.add));
     await tester.pumpAndSettle();
     expect(saved, 1);
-    await start(tester);
+    await start(tester, sounds: true);
     await tap(tester, 'Tap');
   });
 }

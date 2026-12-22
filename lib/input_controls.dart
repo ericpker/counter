@@ -21,6 +21,21 @@ class _InputControlsState extends State<InputControls> {
   final _listen = GlobalKey();
   (InputMode, String, Size)? _layout;
 
+  void _stopListening() {
+    // The recognizer can finish before a press on Stop is released.
+    if (mic.active) mic.stop();
+  }
+
+  void _handsFree() {
+    if (mic.mode != InputMode.speech || mic.active) return;
+    mic.stop();
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => HandsFreeDialog(mic: mic),
+    );
+  }
+
   void _edit([String? original]) {
     if (mic.active) mic.stop();
     showDialog<void>(
@@ -53,6 +68,11 @@ class _InputControlsState extends State<InputControls> {
     _layout = layout;
     final colors = Theme.of(context).colorScheme;
     final speech = mic.mode == InputMode.speech;
+    final (action, activate) = switch ((mic.active, speech)) {
+      (true, _) => ('Stop', _stopListening),
+      (false, true) => ('Hands-free', _handsFree),
+      (false, false) => ('Start listening', () => mic.start(InputMode.sounds)),
+    };
     final example = mic.step == 10 ? '“ten, twenty, thirty”' : 'a total';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -87,7 +107,7 @@ class _InputControlsState extends State<InputControls> {
           const SizedBox(height: 12),
           Text(
             speech
-                ? 'Say $example or “add six”. Use Record for pauses. Start listening may send audio to a speech service.'
+                ? 'Hands-free counts on this phone. Say $example or “add six”. Quick phrase may send audio online via Android.'
                 : 'Each distinct sound adds ${mic.step}. Pause briefly between sounds. Audio stays on this device.',
           ),
           if (speech)
@@ -115,18 +135,15 @@ class _InputControlsState extends State<InputControls> {
                   ),
                   label: Text(mic.transcript == null ? 'Type' : 'Edit'),
                 ),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(enableFeedback: false),
-                  onPressed: () {
-                    mic.stop();
-                    showDialog<void>(
-                      context: context,
-                      barrierDismissible: false,
-                      builder: (_) => HandsFreeDialog(mic: mic),
-                    );
-                  },
-                  icon: const Icon(Icons.hearing, size: 18),
-                  label: const Text('Hands-free'),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    enableFeedback: false,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
+                  onPressed: mic.active
+                      ? null
+                      : () => mic.start(InputMode.speech),
+                  child: const Text('Quick phrase'),
                 ),
               ],
             ),
@@ -181,9 +198,11 @@ class _InputControlsState extends State<InputControls> {
           Row(
             children: [
               Expanded(
+                key: _listen,
                 child: FilledButton(
-                  key: _listen,
-                  onPressed: mic.toggle,
+                  // A held press belongs to the original action only.
+                  key: ValueKey(action),
+                  onPressed: activate,
                   style: FilledButton.styleFrom(
                     // A system click as the microphone starts can count as a burst.
                     enableFeedback: false,
@@ -195,7 +214,7 @@ class _InputControlsState extends State<InputControls> {
                         ? const Color(0xff23201d)
                         : colors.surface,
                   ),
-                  child: Text(mic.active ? 'Stop' : 'Start listening'),
+                  child: Text(action),
                 ),
               ),
               if (speech) ...[

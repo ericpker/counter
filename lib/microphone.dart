@@ -56,12 +56,9 @@ class Microphone extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> toggle() async {
-    if (active) {
-      stop();
-      return;
-    }
-    if (mode == InputMode.tap) return;
+  Future<void> start(InputMode requested) async {
+    // A second touch may change modes before the old control repaints.
+    if (active || mode != requested || mode == InputMode.tap) return;
     _gate = SoundGate();
     _previous = null;
     _pending = null;

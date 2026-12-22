@@ -86,7 +86,7 @@ class _SpeechSettingsState extends State<SpeechSettings> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Start listening · English (US)',
+            'Quick phrase · English (US)',
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
@@ -108,9 +108,12 @@ class _SpeechSettingsState extends State<SpeechSettings> {
             child: const Text('Android voice settings'),
           ),
           const Divider(height: 32),
-          Text('Record', style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            'Hands-free and Record',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           const Text(
-            'Counter can read recorded counts locally with a separate model. Audio stays on this phone.',
+            'Both use the same local model. Audio stays on this phone.',
           ),
           const SizedBox(height: 12),
           const RecordingModel(),

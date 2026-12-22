@@ -61,7 +61,7 @@ class _HandsFreeDialogState extends State<HandsFreeDialog> {
                   onReady: _stream.modelReady,
                 ),
                 HandsFreeStage.ready => Text(
-                  'Say “add ten” to add to ${widget.mic.read()}. A number on its own starts a new count.\n\nKeep Counter open for up to ${HandsFree.limit.inMinutes} minutes. Audio stays on this phone and isn’t saved. Stop to review.',
+                  'Say “add ten” to add to ${widget.mic.read()}. A number on its own starts a new count.\n\nKeep Counter open. The screen stays on while listening for up to ${HandsFree.limit.inMinutes} minutes. Audio stays on this phone and isn’t saved. Stop to review.',
                 ),
                 HandsFreeStage.starting => const Text(
                   'Preparing microphone and English model…',

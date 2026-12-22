@@ -106,7 +106,7 @@ void main() {
       tester.view.physicalSize = const Size(568, 320);
       await tester.pumpAndSettle();
       support = 'unknown';
-      await tap(tester, 'Start listening');
+      await tap(tester, 'Quick phrase');
       await tap(tester, 'Speech settings');
       expect(microphone, ['start', 'stop']);
       expect(find.text('Request download'), findsNothing);
@@ -114,7 +114,7 @@ void main() {
       expect(find.textContaining('search'), findsOneWidget);
       expect(commands, ['check', 'open']);
       await tap(tester, 'Close');
-      expect(find.text('Start listening'), findsOneWidget);
+      expect(find.text('Quick phrase'), findsOneWidget);
       expect(saved, 42);
       expect(tester.takeException(), isNull);
     },

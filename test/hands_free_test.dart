@@ -282,4 +282,39 @@ void main() {
     await tap(tester, 'Set to 2');
     expect(saved, [2]);
   });
+
+  testWidgets(
+    'primary Speech action stays local and Quick phrase alone invokes Android speech',
+    (tester) async {
+      await open(tester);
+      final live = <MethodCall>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('counter/microphone'),
+        (call) async {
+          live.add(call);
+          return true;
+        },
+      );
+      expect(
+        find.ancestor(
+          of: find.text('Hands-free'),
+          matching: find.byType(FilledButton),
+        ),
+        findsOneWidget,
+      );
+      await start(tester);
+      await tap(tester, 'Cancel');
+      expect(live, isEmpty);
+      expect(
+        find.textContaining('Quick phrase may send audio'),
+        findsOneWidget,
+      );
+      await tap(tester, 'Quick phrase');
+      expect(live.single.method, 'start');
+      expect((live.single.arguments as Map)['mode'], 'speech');
+      await tap(tester, 'Stop');
+      expect(live.last.method, 'stop');
+      expect(saved, isEmpty);
+    },
+  );
 }
