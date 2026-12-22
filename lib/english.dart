@@ -20,6 +20,20 @@ final englishVocabulary = List<String>.unmodifiable([
   for (final word in _tens) 'add $word',
 ]);
 
+// Allow background speech and negations to survive as invalid counts.
+// The pair keeps “one two” from being heard as “one do”.
+final handsFreeVocabulary = List<String>.unmodifiable([
+  ...englishVocabulary,
+  'do not add',
+  "don't add",
+  'never add',
+  'cancel',
+  'it is',
+  'had',
+  'at ten',
+  'one two',
+]);
+
 // One group of up to three digits on either side of "thousand".
 // Leave the next multiplier intact in "one hundred one hundred one".
 (int, int) _group(List<String> words, int start, {int thousands = 0}) {

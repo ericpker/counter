@@ -92,6 +92,10 @@ test('one recognizer spans all blocks and flushes only after all acknowledgement
     const actions = () => worker.sent.map(m => m.action);
     assert.deepEqual(actions(), ['set', 'load', 'create', ...Array(4).fill('audioChunk')]);
     assert.ok(worker.sent.slice(2).every(m => m.sampleRate === 44100));
+    const vocabulary = JSON.parse(worker.sent[2].grammar);
+    for (const phrase of ['do not add', "don't add", 'never add', 'cancel', 'at ten', 'one two']) {
+        assert.ok(vocabulary.includes(phrase), phrase);
+    }
     worker.reply('partialresult', { partial: 'a' });
     worker.reply('partialresult', { partial: 'add' });
     worker.reply('result', { text: 'add ten' });

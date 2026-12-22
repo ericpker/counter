@@ -141,4 +141,9 @@ export const english = {
         'add', 'another', 'no', 'wait', 'sorry', 'negative', 'minus', 'plus', 'reset', 'clear', 'stop', '[unk]',
         // Common pairs help the recognizer retain a short word like “add”.
         'add another', 'no wait', ...[...small.slice(1), ...tens].map(word => 'add ' + word)],
+    // Allow background speech and negations to survive as invalid counts.
+    // The pair keeps “one two” from being heard as “one do”.
+    get handsFreeVocabulary() {
+        return [...this.vocabulary, 'do not add', "don't add", 'never add', 'cancel', 'it is', 'had', 'at ten', 'one two'];
+    },
 };

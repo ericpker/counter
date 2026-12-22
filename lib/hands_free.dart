@@ -50,7 +50,7 @@ class HandsFree extends ChangeNotifier {
     try {
       if (await recordingChannel.invokeMethod<bool>('startStream', {
             'id': session.id,
-            'vocabulary': englishVocabulary,
+            'vocabulary': handsFreeVocabulary,
           }) ==
           true)
         return;

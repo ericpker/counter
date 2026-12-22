@@ -37,7 +37,6 @@ void main() {
           return true;
         case 'startStream':
           expect(installed, isTrue);
-          expect((call.arguments as Map)['vocabulary'], englishVocabulary);
           return pending?.future ?? Future.value(true);
         case 'finish':
           if (failFinish) throw PlatformException(code: 'unavailable');
@@ -100,6 +99,21 @@ void main() {
     (tester) async {
       await open(tester);
       final id = await start(tester);
+      final words =
+          (calls.lastWhere((call) => call.method == 'startStream').arguments
+              as Map)['vocabulary'];
+      expect(words, containsAll(englishVocabulary));
+      expect(
+        words,
+        containsAll([
+          'do not add',
+          "don't add",
+          'never add',
+          'cancel',
+          'at ten',
+          'one two',
+        ]),
+      );
       await hear(tester, id, 'add');
       await tester.pump(const Duration(seconds: 100));
       expect(find.textContaining('1:40'), findsOneWidget);

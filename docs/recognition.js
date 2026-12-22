@@ -8,7 +8,6 @@ export const clipTooLong = seconds => Number.isFinite(seconds) && seconds > clip
 // Download only by request. Pin the worker, WebAssembly and English model separately.
 const runtime = 'https://cdn.jsdelivr.net/npm/@lichess-org/vosk-browser@0.0.3/dist/';
 const sampleRate = 16000;
-const grammar = JSON.stringify(speechLanguage.vocabulary);
 
 async function samplesFrom(clip) {
     let audio;
@@ -87,6 +86,7 @@ function recognize(worker, wasmUrl, source, signal) {
             if (data?.event === 'missingModel') return resolve(null);
             if (data?.event === 'load') {
                 if (!source) return resolve(true);
+                const grammar = JSON.stringify(source.vocabulary);
                 worker.postMessage({ action: 'create', recognizerId, sampleRate: source.sampleRate, grammar });
                 source.ready(send);
             }
@@ -110,7 +110,7 @@ function recognize(worker, wasmUrl, source, signal) {
 }
 
 export function recognizeStream(source, signal) {
-    return runModel(source, { signal, download: false });
+    return runModel({ ...source, vocabulary: speechLanguage.handsFreeVocabulary }, { signal, download: false });
 }
 
 export async function readCount(clip, options) {
@@ -125,6 +125,7 @@ export async function readCount(clip, options) {
         feed(data);
     }
     const tail = await runModel({
+        vocabulary: speechLanguage.vocabulary,
         sampleRate,
         ready(send) {
             options.progress('Reading count…');
