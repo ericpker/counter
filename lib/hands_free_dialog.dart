@@ -38,11 +38,23 @@ class _HandsFreeDialogState extends State<HandsFreeDialog> {
             onPressed: _stream.start,
             child: const Text('Start'),
           ),
-          HandsFreeStage.listening => FilledButton(
-            key: ValueKey(stage),
-            style: FilledButton.styleFrom(enableFeedback: false),
-            onPressed: _stream.stop,
-            child: const Text('Stop'),
+          // Keep the exact space even when the actions wrap. A second tap
+          // on Stop must never land on Cancel or a review action.
+          HandsFreeStage.listening ||
+          HandsFreeStage.stopping ||
+          HandsFreeStage.review => Visibility(
+            visible: stage == HandsFreeStage.listening,
+            maintainState: true,
+            maintainAnimation: true,
+            maintainSize: true,
+            child: FilledButton(
+              key: ValueKey(stage),
+              style: FilledButton.styleFrom(enableFeedback: false),
+              onPressed: stage == HandsFreeStage.listening
+                  ? _stream.stop
+                  : null,
+              child: const Text('Stop'),
+            ),
           ),
           _ => null,
         };
@@ -51,38 +63,41 @@ class _HandsFreeDialogState extends State<HandsFreeDialog> {
           alignment: Alignment.bottomCenter,
           title: 'Hands-free',
           action: action,
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (_stream.message case final message?)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Semantics(liveRegion: true, child: Text(message)),
-                ),
-              switch (stage) {
-                HandsFreeStage.setup => RecordingModel(
-                  onReady: _stream.modelReady,
-                ),
-                HandsFreeStage.ready => Text(
-                  'Say “add ten” to add to ${widget.mic.read()}. A number on its own starts a new count.\n\nKeep Counter open. The screen stays on while listening for up to ${HandsFree.limit.inMinutes} minutes. Audio stays on this phone and isn’t saved. Stop to review.',
-                ),
-                HandsFreeStage.starting => const Text(
-                  'Preparing microphone and English model…',
-                ),
-                HandsFreeStage.listening => _Preview(
-                  stream: _stream,
-                  total: widget.mic.read(),
-                ),
-                HandsFreeStage.stopping => const Text(
-                  'Checking the last words…',
-                ),
-                HandsFreeStage.review => CountEditor(
-                  mic: widget.mic,
-                  original: _stream.text,
-                ),
-              },
-            ],
+          content: SizedBox(
+            width: 360,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_stream.message case final message?)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Semantics(liveRegion: true, child: Text(message)),
+                  ),
+                switch (stage) {
+                  HandsFreeStage.setup => RecordingModel(
+                    onReady: _stream.modelReady,
+                  ),
+                  HandsFreeStage.ready => Text(
+                    'Say “add ten” to add to ${widget.mic.read()}. A number on its own starts a new count.\n\nKeep Counter open. The screen stays on while listening for up to ${HandsFree.limit.inMinutes} minutes. Audio stays on this phone and isn’t saved. Stop to review.',
+                  ),
+                  HandsFreeStage.starting => const Text(
+                    'Preparing microphone and English model…',
+                  ),
+                  HandsFreeStage.listening => _Preview(
+                    stream: _stream,
+                    total: widget.mic.read(),
+                  ),
+                  HandsFreeStage.stopping => const Text(
+                    'Checking the last words…',
+                  ),
+                  HandsFreeStage.review => CountEditor(
+                    mic: widget.mic,
+                    original: _stream.text,
+                  ),
+                },
+              ],
+            ),
           ),
         );
       },
@@ -107,13 +122,8 @@ class _Preview extends StatelessWidget {
         '${stream.seconds ~/ 60}:${(stream.seconds % 60).toString().padLeft(2, '0')}';
     final reading = stream.preview;
     final theme = Theme.of(context);
-    // Keep a fixed width on tablets and in landscape as words arrive.
     return ConstrainedBox(
-      constraints: const BoxConstraints(
-        minWidth: 360,
-        maxWidth: 360,
-        minHeight: 228,
-      ),
+      constraints: const BoxConstraints(minHeight: 228),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

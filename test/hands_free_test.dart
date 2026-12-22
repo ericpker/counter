@@ -400,6 +400,60 @@ void main() {
     );
   }
 
+  for (final (size, scale, words, confirm, value) in [
+    (const Size(390, 844), 1.0, 'add ten', 'Set to 17', 17),
+    (const Size(320, 568), 2.0, '28 29 20 21', 'Use 31', 31),
+    (const Size(844, 390), 1.0, 'add ten', 'Set to 17', 17),
+  ]) {
+    testWidgets(
+      'double Stop leaves processing and review untouched at $size × $scale',
+      (tester) async {
+        await open(tester);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        final id = await start(tester);
+        await hear(tester, id, words);
+        final stop = tester.getCenter(find.text('Stop'));
+        final cancel = tester.getCenter(find.text('Cancel'));
+        await tester.tapAt(stop);
+        await tester.pump(const Duration(milliseconds: 95));
+        await tester.tapAt(stop);
+        await tester.pumpAndSettle();
+        expect(methods(), ['status', 'startStream', 'finish']);
+        expect(tester.getCenter(find.text('Cancel')), cancel);
+        await event(tester, audio, 'finished', id);
+        await tester.tapAt(stop);
+        await tester.pumpAndSettle();
+        expect(saved, isEmpty);
+        expect(tester.testTextInput.isVisible, isFalse);
+        expect(tester.getCenter(find.text('Cancel')), cancel);
+        expect(find.text('Stop').hitTestable(), findsNothing);
+        expect(find.bySemanticsLabel('Stop'), findsNothing);
+        await tap(tester, confirm);
+        expect(saved, [value]);
+      },
+    );
+  }
+
+  testWidgets('double Stop after a failed empty flush cannot reopen the mic', (
+    tester,
+  ) async {
+    await open(tester);
+    await start(tester);
+    failFinish = true;
+    final stop = tester.getCenter(find.text('Stop'));
+    await tester.tapAt(stop);
+    await tester.pumpAndSettle();
+    await tester.tapAt(stop);
+    await tester.pumpAndSettle();
+    expect(methods(), ['status', 'startStream', 'finish', 'discard']);
+    expect(find.text('No speech recognized.'), findsOneWidget);
+    expect(saved, isEmpty);
+    await tap(tester, 'Cancel');
+  });
+
   testWidgets('long sessions leave correction and confirmation within reach', (
     tester,
   ) async {
