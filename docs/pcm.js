@@ -2,8 +2,10 @@
 // Hands-free only. One acknowledgement per processed 100 ms block bounds both
 // message queues, even if the page or speech worker stops responding.
 class SpeechInput extends AudioWorkletProcessor {
-    block = new Float32Array(Math.round(sampleRate / 10));
-    size = 0;
+    length = Math.round(sampleRate / 10);
+    // Like Record, give the recognizer quiet context for an immediate “add”.
+    size = Math.round(sampleRate / 4);
+    block = new Float32Array(this.size + this.length);
     pending = 0;
     closed = false;
 
@@ -37,7 +39,7 @@ class SpeechInput extends AudioWorkletProcessor {
                     this.port.postMessage('overload');
                     return false;
                 }
-                const next = new Float32Array(this.size);
+                const next = new Float32Array(this.length);
                 this.send(this.block);
                 this.block = next;
                 this.size = 0;
