@@ -1,7 +1,7 @@
 import { Microphone } from './microphone.js';
 import { clipSeconds, clipTooLong, readCount, speechLanguage } from './recognition.js';
 import { hasStoredModel, setupModelSettings } from './models.js';
-import { setupTranscript, showChoices } from './transcript.js';
+import { onStableClick, setupTranscript, showChoices } from './transcript.js';
 
 function recordingName(type) {
     const format = type.split(';')[0];
@@ -246,8 +246,8 @@ export function setupClips(parse, confirm, stopLive) {
         close();
         confirm(result, number);
     }
-    set.addEventListener('click', () => chooseNumber(reading?.last));
-    alternative.addEventListener('click', () => chooseNumber(reading?.alternative));
+    onStableClick(set, () => reading, () => chooseNumber(reading?.last));
+    onStableClick(alternative, () => reading, () => chooseNumber(reading?.alternative));
     discard.addEventListener('click', () => {
         if (save.hidden) {
             file.click();

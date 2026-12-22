@@ -2,7 +2,7 @@ import { SpeechStream } from './stream.js';
 import { unavailable } from './microphone.js';
 import { installModel } from './recognition.js';
 import { hasStoredModel } from './models.js';
-import { setupTranscript, showChoices } from './transcript.js';
+import { onStableClick, setupTranscript, showChoices } from './transcript.js';
 
 export function setupHandsFree({ parse, confirm, stopLive, rememberModel, total }) {
     const el = id => document.getElementById(id);
@@ -192,8 +192,8 @@ export function setupHandsFree({ parse, confirm, stopLive, rememberModel, total 
     start.addEventListener('click', listen);
     stop.addEventListener('click', finish);
     download.addEventListener('click', () => checkModel(true));
-    set.addEventListener('click', () => choose(reading?.last));
-    alt.addEventListener('click', () => choose(reading?.alternative));
+    onStableClick(set, () => reading, () => choose(reading?.last));
+    onStableClick(alt, () => reading, () => choose(reading?.alternative));
     el('cancelStream').addEventListener('click', close);
     dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) interrupt(); });

@@ -360,6 +360,16 @@ async function checkTranscripts(page, url) {
     await total(26);
     await page.fill('#phrase', 'add 7');
     assert.equal(await page.textContent('#apply'), 'Set to 33');
+    await page.focus('#apply');
+    await page.keyboard.down('Space');
+    await page.evaluate(() => {
+        const field = document.querySelector('#phrase');
+        field.value = 'add 8';
+        field.dispatchEvent(new InputEvent('input'));
+    });
+    await page.keyboard.up('Space');
+    await total(26);
+    assert.equal(await page.textContent('#apply'), 'Set to 34');
     await page.tap('[data-step="10"]');
     assert.equal(await page.inputValue('#phrase'), '');
     await page.evaluate(() => { window.reading = 'add six no wait seven'; });
@@ -445,9 +455,12 @@ async function checkHandsFree(page, url) {
     });
     await page.tap('#startStream');
     await page.waitForSelector('#stopStream:enabled:visible');
+    const initialStop = await page.locator('#stopStream').boundingBox();
     await page.evaluate(() => { window.bursts(); });
     await page.waitForFunction(() => document.querySelector('#streamTotal').value === '40');
     assert.equal(await page.textContent('#total'), '20');
+    assert.ok(Math.abs((await page.locator('#stopStream').boundingBox()).y - initialStop.y) < 1,
+        'A new phrase must not move Stop');
     await checkInView(page, '#stopStream');
     await preview(page, 'hands-free');
     await page.tap('#stopStream');
@@ -457,6 +470,21 @@ async function checkHandsFree(page, url) {
     assert.equal(await page.textContent('#total'), '20');
     assert.ok(await page.evaluate(() => window.tracks.every(t => t.readyState === 'ended') &&
         window.engine.stopped && !window.requests.length));
+    // A late dictation edit during a held press needs a fresh confirmation.
+    await page.focus('#setStream');
+    await page.keyboard.down('Space');
+    await page.evaluate(() => {
+        const field = document.querySelector('#streamPhrase');
+        field.value = 'add seven';
+        field.dispatchEvent(new InputEvent('input'));
+    });
+    await page.keyboard.up('Space');
+    assert.equal(await page.textContent('#total'), '20');
+    assert.equal(await page.textContent('#setStream'), 'Set to 27');
+    await page.dispatchEvent('#streamPhrase', 'compositionstart');
+    assert.ok(await page.isHidden('#setStream'));
+    await page.dispatchEvent('#streamPhrase', 'compositionend');
+    assert.ok(await page.isVisible('#setStream'));
     await page.fill('#streamPhrase', 'add ten add another ten add six no wait seven');
     assert.ok(await page.isHidden('#setStream'));
     await page.fill('#streamPhrase', 'add ten add another ten add seven');

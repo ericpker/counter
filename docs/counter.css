@@ -171,7 +171,8 @@ output {
     padding: 1rem 1.2rem;
 }
 #streamDialog[open] { display: flex; flex-direction: column; }
-#streamBody { min-height: 0; overflow: auto; overflow-wrap: anywhere; padding: .3rem; }
+#streamDialog:has(#streamLive:not([hidden])) { height: 24rem; }
+#streamBody { flex: auto; min-height: 0; overflow: auto; overflow-wrap: anywhere; padding: .3rem; }
 #streamDialog p { margin-top: .55rem; font-size: .94rem; color: var(--muted); }
 #streamDialog p:empty, #streamTitle:has(+ #streamIntro[hidden]) { display: none; }
 #streamDialog #streamStatus { margin-top: 0; color: var(--ink); font-weight: 650; }

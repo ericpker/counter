@@ -3,7 +3,7 @@ import { speechLanguage } from './recognition.js';
 import { Microphone, micBlocked, unavailable } from './microphone.js';
 import { setupClips } from './clips.js';
 import { setupHandsFree } from './handsfree.js';
-import { setupTranscript, showChoices } from './transcript.js';
+import { onStableClick, setupTranscript, showChoices } from './transcript.js';
 
 const byId = id => document.getElementById(id);
 const add = byId('add');
@@ -273,17 +273,7 @@ dialog.addEventListener('close', () => {
     }
 });
 for (const button of methods) button.addEventListener('click', () => choose(button.dataset.mode));
-// If the recognizer ends during a press on Stop, releasing must not start a new session.
-let pressedSession;
-listen.addEventListener('pointerdown', () => { pressedSession = session; });
-listen.addEventListener('keydown', event => {
-    if (!event.repeat && [' ', 'Enter'].includes(event.key)) pressedSession = session;
-});
-listen.addEventListener('click', () => {
-    const stale = pressedSession && pressedSession !== session;
-    pressedSession = null;
-    if (!stale) session ? stop() : start();
-});
+onStableClick(listen, () => session, () => session ? stop() : start());
 function stopLive() {
     if (session) stop();
     if (live.active) clearDraft();
@@ -303,8 +293,9 @@ function previewCount(event) {
     }
     // A keyboard's mic permission is private to that app. Report only what arrived here.
     const empty = !phrase.value.trim();
-    const reading = event.isComposing ? null : parseCount(phrase.value);
-    const invalid = !empty && !event.isComposing && reading === null;
+    const composing = event.isComposing || event.type === 'compositionstart';
+    const reading = composing ? null : parseCount(phrase.value);
+    const invalid = !empty && !composing && reading === null;
     phrase.setAttribute('aria-invalid', String(invalid));
     apply.disabled = !reading || Boolean(reading.warning);
     apply.textContent = apply.disabled ? 'Set total' : 'Set to ' + reading.last;
@@ -319,6 +310,7 @@ phrase.addEventListener('focus', event => {
     if (!phrase.value) previewCount(event);
 });
 phrase.addEventListener('input', previewCount);
+phrase.addEventListener('compositionstart', previewCount);
 phrase.addEventListener('compositionend', previewCount);
 function confirmTotal(reading, number) {
     if (!reading || number === null || document.hidden || dialog.open || clip.open || mode !== 'speech') return;
@@ -328,14 +320,16 @@ function confirmTotal(reading, number) {
     else undo.focus({ preventScroll: true });
     mic.scrollIntoView({ block: 'nearest' });
 }
+// The same typed draft can be confirmed by button or submitted with Enter.
+onStableClick(apply, () => phrase.value);
 dictate.addEventListener('submit', event => {
     event.preventDefault();
     if (dictate.hidden || apply.disabled) return;
     const reading = parseCount(phrase.value);
     if (reading && !reading.warning) confirmTotal(reading, reading.last);
 });
-lastNumber.addEventListener('click', () => confirmTotal(pending, pending?.last));
-projected.addEventListener('click', () => confirmTotal(pending, pending?.alternative));
+onStableClick(lastNumber, () => pending, () => confirmTotal(pending, pending?.last));
+onStableClick(projected, () => pending, () => confirmTotal(pending, pending?.alternative));
 byId('cancelCount').addEventListener('click', () => {
     clearDraft();
     if (dictate.hidden) listen.focus();
