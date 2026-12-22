@@ -3,6 +3,7 @@ package dev.ericpker.counter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import java.io.File
 import java.util.concurrent.CancellationException
 
 class RecordingReaderTest {
@@ -25,6 +26,15 @@ class RecordingReaderTest {
         }, { check(tailSeen); "add six" })
         assertEquals(samples.size + RecordingReader.RATE / 2, frames)
         assertEquals("ten add another ten add six", text)
+    }
+
+    @Test
+    fun emptyOrUnconstrainedWordListsNeverReachTheNativeReader() {
+        for (words in listOf(emptyList(), listOf("one"), listOf("[unk]"), listOf("", "[unk]"))) {
+            assertThrows(IllegalArgumentException::class.java) {
+                RecordingReader.read(File("."), ShortArray(1), words) { true }
+            }
+        }
     }
 
     @Test

@@ -13,6 +13,9 @@ internal object RecordingReader {
 
     fun read(modelDir: File, samples: ShortArray, words: List<String>, active: () -> Boolean): String {
         if (!active()) throw CancellationException()
+        // A native recognizer may abort on an empty grammar. Keep the unknown
+        // token too, so unrelated words can be reported instead of forced into counts.
+        require("[unk]" in words && words.any { it != "[unk]" } && words.none { it.isBlank() })
         LibVosk.vosk_set_log_level(-2)
         val grammar = JSONArray(words).toString()
         return Model(modelDir.absolutePath).use { model ->
