@@ -94,6 +94,17 @@ function parseEnglish(text) {
     const values = numbers(source);
     if (!values) return null;
 
+    // “Nine hundred ninety one thousand” can straddle the thousand boundary.
+    // Only a longer run establishes the split. Offer both readings in isolation.
+    if (values.includes(991000)) {
+        const boundary = /\bnine\s+hundred\s+(?:and\s+)?ninety\s+one\s+thousand\b/;
+        const separate = numbers(source.replace(boundary, '990, 1000'));
+        if (separate && runLength(separate) > runLength(values)) {
+            if (values.length > 1) return { values: separate, split: null };
+            return { values, split: { source, digits: false, last: 1000 } };
+        }
+    }
+
     // An isolated "1234" or "99,100" can also be a run with missing spaces.
     const digits = /^\d{3,6}$/.test(source) && '123456789'.includes(source);
     const pair = /^\d{2,3},[1-9]\d{2}$/.test(source) && runLength(source.split(',').map(Number)) === 2;

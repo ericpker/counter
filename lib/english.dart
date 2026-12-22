@@ -115,6 +115,22 @@ ParsedCount? parseEnglish(String text) {
   final values = _numbers(source);
   if (values == null) return null;
 
+  // “Nine hundred ninety one thousand” can straddle the thousand boundary.
+  // Only a longer run establishes the split. Offer both readings in isolation.
+  if (values.contains(991000)) {
+    final boundary = RegExp(
+      r'\bnine\s+hundred\s+(?:and\s+)?ninety\s+one\s+thousand\b',
+    );
+    final separate = _numbers(source.replaceFirst(boundary, '990, 1000'));
+    if (separate != null && _runLength(separate) > _runLength(values)) {
+      if (values.length > 1) return (values: separate, split: null);
+      return (
+        values: values,
+        split: (source: source, digits: false, last: 1000),
+      );
+    }
+  }
+
   // An isolated "1234" or "99,100" can also be a run with missing spaces.
   final digits =
       RegExp(r'^\d{3,6}$').hasMatch(source) && '123456789'.contains(source);
