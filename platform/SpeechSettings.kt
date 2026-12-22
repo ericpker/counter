@@ -23,9 +23,15 @@ internal fun countSpeechIntent() = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEE
     putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
 }
 
-internal fun englishSupport(installed: List<String>, pending: List<String>, available: List<String>): String {
+internal fun languageSupport(
+    locale: String,
+    installed: List<String>,
+    pending: List<String>,
+    available: List<String>,
+): String {
     // Prefer an explicit locale in any list before trying a language-only reply.
-    for (tag in listOf(LANGUAGE, "en")) {
+    val requested = locale.replace('_', '-')
+    for (tag in listOf(requested, requested.substringBefore('-'))) {
         fun matches(tags: List<String>) = tags.any { it.replace('_', '-').equals(tag, ignoreCase = true) }
         if (matches(installed)) return "installed"
         if (matches(pending)) return "pending"
@@ -75,7 +81,8 @@ internal class SpeechSettings(private val activity: Activity, private val channe
             recognizer.checkRecognitionSupport(
                 countSpeechIntent(), activity.mainExecutor, object : RecognitionSupportCallback {
                     override fun onSupportResult(support: RecognitionSupport) {
-                        finish(result, englishSupport(
+                        finish(result, languageSupport(
+                            LANGUAGE,
                             support.installedOnDeviceLanguages,
                             support.pendingOnDeviceLanguages,
                             support.supportedOnDeviceLanguages,
