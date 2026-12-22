@@ -15,8 +15,12 @@
 - [x] Manage the browser model from [Speech settings](README.md#speech-settings). Show the language, download size, storage location and installed status. Confirm removal and preserve the tally.
 - [x] Provide Android Speech settings with an offline English status check and explicit download request where supported. Offer a system settings shortcut and manual directions.
 - [x] Separate [language-specific parsing](README.md#adding-a-counting-language) from miscount checks in both clients. Exercise the same sequence checks with a test parser. US English remains the only enabled language.
+- [x] Count by ones or tens with touch, keyboard, Android volume buttons and distinct sounds. Check spoken sequences with the selected step and review explicit [additions](README.md#totals-and-additions).
+- [x] Let recordings span pauses for up to 90 seconds on both clients. Replay before applying, compare original words with corrections, and offer manual entry without downloading a model.
+- [x] Add a separate optional Android English recording model with verified installation, cancellation, removal and on-device reading. Keep Android’s live speech service available for short counts.
+- [ ] On a phone, try a long pause during “ten, add another ten, add six”, correct the last part, then Undo. Check the total stays unchanged for unclear corrections. Try two volume steps and four sound bursts in Tens. Verify the Android recording model offline and check cancellation during download and capture.
 - [ ] Verify model management and a count across 99 on the Pixel in both clients. Check the device-specific speech provider, status updates and return from Android settings.
-- [ ] Test **Speech → Record** on the Pixel. Save and reopen a clip, try “twenty one” and “one two three four”, check recognition time and Undo, and verify mic release on interruption.
+- [ ] Test **Speech → Record** on the Pixel. Save and reopen a clip on the web, try “twenty one” and “one two three four”, check recognition time and Undo, and verify mic release on interruption.
 - [ ] Open the [live site](https://ericpker.github.io/counter/) in Firefox on Android. In **Speech**, tap the empty field and check the **No text yet** guidance. Try [keyboard dictation](README.md#keyboard-dictation), confirm 21 and undo. Retest **Sounds → Start listening** after the [microphone checks](README.md#microphone-help). Check denial, retry, an active meter and Stop.
 - [ ] Run the [phone checks](README.md#phone-checks). Compare a 20-item tally by touch, by volume key and by distinct sounds. Note missed inputs, accidental doubles and speech transcription errors.
 
