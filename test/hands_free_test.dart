@@ -378,4 +378,63 @@ void main() {
     await tap(tester, 'Set to 13');
     expect(saved, [13]);
   });
+
+  for (final (original, button, edit, fresh, total) in [
+    ('add ten', 'Set to 17', 'add fifteen', 'Set to 22', 22),
+    ('28 29 20 21', 'Use 31', '38 39 30 31', 'Use 41', 41),
+  ]) {
+    testWidgets('a held $button needs a fresh tap after a keyboard edit', (
+      tester,
+    ) async {
+      await open(tester);
+      final id = await start(tester);
+      await hear(tester, id, original);
+      await tap(tester, 'Stop');
+      await event(tester, audio, 'finished', id);
+      await tester.showKeyboard(find.byType(TextField));
+      final press = await tester.startGesture(
+        tester.getCenter(find.text(button)),
+      );
+      tester.testTextInput.enterText(edit);
+      await tester.pump();
+      expect(find.text(fresh), findsOneWidget);
+      await press.up();
+      await tester.pumpAndSettle();
+      expect(saved, isEmpty);
+      await tap(tester, fresh);
+      expect(saved, [total]);
+    });
+  }
+
+  testWidgets(
+    'pending edits and active composition block confirmation before repaint',
+    (tester) async {
+      await open(tester);
+      await tap(tester, 'Type');
+      final field = find.byType(TextField);
+      for (final update in [
+        const TextEditingValue(text: 'seventeen'),
+        const TextEditingValue(
+          text: 'add ten',
+          composing: TextRange(start: 4, end: 7),
+        ),
+      ]) {
+        await tester.enterText(field, 'add ten');
+        await tester.pumpAndSettle();
+        final press = await tester.startGesture(
+          tester.getCenter(find.text('Set to 17')),
+        );
+        tester.testTextInput.updateEditingValue(update);
+        await tester.idle();
+        await press.up();
+        await tester.pumpAndSettle();
+        expect(saved, isEmpty);
+      }
+      expect(find.text('Set to 17'), findsNothing);
+      await tester.enterText(field, 'add ten');
+      await tester.pumpAndSettle();
+      await tap(tester, 'Set to 17');
+      expect(saved, [17]);
+    },
+  );
 }

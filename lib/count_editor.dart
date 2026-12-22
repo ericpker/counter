@@ -85,8 +85,15 @@ class _CountEditorState extends State<CountEditor> {
     );
   }
 
-  void _apply(int value) {
-    if (widget.mic.applyEdit(_draft.text, value, _base)) {
+  bool _composing(TextEditingValue draft) =>
+      draft.isComposingRangeValid && !draft.composing.isCollapsed;
+
+  void _apply(String shown, int value) {
+    // The keyboard can update between a press and the next frame, even
+    // when the new words would produce the same total.
+    final current = _draft.value;
+    if (current.text != shown || _composing(current)) return;
+    if (widget.mic.applyEdit(shown, value, _base)) {
       Navigator.pop(context);
     }
   }
@@ -132,8 +139,7 @@ class _CountEditorState extends State<CountEditor> {
         ValueListenableBuilder(
           valueListenable: _draft,
           builder: (_, draft, _) {
-            final reading =
-                draft.isComposingRangeValid && !draft.composing.isCollapsed
+            final reading = _composing(draft)
                 ? null
                 : widget.mic.preview(draft.text);
             final message = draft.text.trim().isEmpty
@@ -153,12 +159,14 @@ class _CountEditorState extends State<CountEditor> {
                   if (reading.warning != null)
                     for (final n in [reading.last, ?reading.alternative])
                       OutlinedButton(
-                        onPressed: () => _apply(n),
+                        key: ValueKey((draft.text, n)),
+                        onPressed: () => _apply(draft.text, n),
                         child: Text('Use $n'),
                       )
                   else
                     FilledButton(
-                      onPressed: () => _apply(reading.last),
+                      key: ValueKey((draft.text, reading.last)),
+                      onPressed: () => _apply(draft.text, reading.last),
                       child: Text('Set to ${reading.last}'),
                     ),
                 ],
