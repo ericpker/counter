@@ -22,6 +22,7 @@ if any(text.count(tag) != 1 for tag in (label, '<application', '<queries>')):
     raise SystemExit('Check the Android manifest template.')
 text = text.replace(label, 'android:label="Counter" android:allowBackup="false"')
 text = text.replace('<application', '''<uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <application''')
 text = text.replace('<queries>', '''<queries>
@@ -34,7 +35,14 @@ PY
   cp platform/*.kt "$runner/$kotlin/"
   mkdir -p "$runner/$tests"
   cp tool/*Test.kt "$runner/$tests/"
-  printf '\ndependencies { testImplementation("junit:junit:4.13.2") }\n' >> "$runner/app/build.gradle.kts"
+  cat >> "$runner/app/build.gradle.kts" <<'GRADLE'
+
+dependencies {
+    implementation("com.alphacephei:vosk-android:0.3.75@aar")
+    implementation("net.java.dev.jna:jna:5.18.1@aar")
+    testImplementation("junit:junit:4.13.2")
+}
+GRADLE
   cp -R "$runner" android
 fi
 for source in platform/*.kt tool/*Test.kt; do
