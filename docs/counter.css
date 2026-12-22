@@ -162,7 +162,7 @@ output {
 #mic:has(#clipTools:not([hidden])) #listen:not([data-active]) {
     background: var(--panel);
     color: var(--ink);
-    min-width: 0;
+    min-width: max-content;
 }
 #streamDialog {
     width: 24rem;
@@ -184,7 +184,9 @@ output {
 #streamDialog #streamHeard { color: var(--ink); }
 #streamDialog #streamPartial { font-style: italic; }
 #streamDialog #streamIssue { color: var(--ink); font-weight: 600; max-height: 5.6rem; overflow: auto; }
-#streamDialog .countChoices { flex-shrink: 0; }
+#streamDialog .countChoices { flex-shrink: 0; min-width: 0; border: 0; padding: 0; margin: 0; }
+/* A press begun while disabled must not click a newly enabled choice on release. */
+#streamDialog fieldset:disabled { pointer-events: none; }
 #streamDialog #stopStream { background: var(--orange); color: #23201d; }
 @media (height < 460px) {
     #streamDialog { max-height: 96dvh; padding-block: .45rem; }

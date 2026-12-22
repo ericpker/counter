@@ -471,6 +471,7 @@ async function checkHandsFree(page, url) {
     assert.ok(await page.evaluate(() => window.tracks.every(t => t.readyState === 'ended') &&
         window.engine.stopped && !window.requests.length));
     // A late dictation edit during a held press needs a fresh confirmation.
+    await page.waitForSelector('#setStream:enabled');
     await page.focus('#setStream');
     await page.keyboard.down('Space');
     await page.evaluate(() => {
@@ -528,13 +529,38 @@ async function checkHandsFree(page, url) {
     await page.waitForFunction(() => document.querySelector('#streamHeard').textContent.includes('forty'));
     await checkInView(page, '#stopStream');
     await checkInView(page, '#cancelStream');
-    await page.tap('#stopStream');
+    // A second Stop tap can land on another action on a short screen.
+    const stop = await page.locator('#stopStream').boundingBox();
+    const tapStop = () => page.touchscreen.tap(stop.x + stop.width / 2, stop.y + stop.height / 2);
+    await tapStop();
     await page.waitForSelector('#alternativeStream:visible');
+    // The second press can also be held through the transition.
+    await page.mouse.move(stop.x + stop.width / 2, stop.y + stop.height / 2);
+    await page.mouse.down();
+    await page.waitForSelector('#alternativeStream:enabled');
+    await page.mouse.up();
+    assert.equal(await page.textContent('#total'), '20');
+    assert.ok(await page.isVisible('#streamDialog'));
     assert.equal(await page.textContent('#alternativeStream'), 'Use 30');
     await page.tap('#alternativeStream');
     assert.equal(await page.textContent('#total'), '30');
     await page.tap('#undo');
     assert.equal(await page.textContent('#total'), '20');
+    await button.tap();
+    await page.tap('#startStream');
+    await page.waitForSelector('#stopStream:enabled:visible');
+    const attempts = await page.evaluate(() => window.calls);
+    // An interruption can end listening just as the user reaches for Stop.
+    await page.evaluate(() => window.tracks.at(-1).dispatchEvent(new Event('mute')));
+    await page.waitForSelector('#streamPhrase:visible');
+    await tapStop();
+    await page.waitForSelector('#cancelStream:enabled:visible');
+    assert.equal(await page.evaluate(() => window.calls), attempts);
+    assert.ok(await page.isHidden('#startStream'));
+    assert.equal(await page.inputValue('#streamPhrase'), '');
+    await page.tap('#cancelStream');
+    assert.ok(await page.locator('#listen').evaluate(el => el.scrollWidth <= el.clientWidth),
+        'Quick phrase must fit inside its button');
 }
 
 // No service fallback. Discard in-flight work on cancellation, mute or focus loss.
@@ -558,6 +584,20 @@ async function checkHandsFreeInterrupted(page, url) {
     await page.tap('#downloadStream');
     await page.waitForSelector('#startStream:visible');
     await page.evaluate(() => {
+        delete window.loadTestModel;
+        window.loadTestModel = worker => { window.beforeMic = worker; };
+    });
+    await page.tap('#startStream');
+    await page.waitForFunction(() => window.beforeMic);
+    await page.evaluate(() => {
+        Object.defineProperty(document, 'hasFocus', { value: () => false, configurable: true });
+        window.dispatchEvent(new Event('blur'));
+        window.beforeMic.onmessage({ data: { event: 'load' } });
+    });
+    await page.waitForSelector('#startStream:visible');
+    assert.equal(await page.evaluate(() => window.calls), 0, 'Do not open a mic on an unfocused page');
+    await page.evaluate(() => {
+        delete document.hasFocus;
         delete window.loadTestModel;
         window.fakeGet = 'deny';
         window.locks = [];

@@ -7,6 +7,7 @@ import { onStableClick, setupTranscript, showChoices } from './transcript.js';
 export function setupHandsFree({ parse, confirm, stopLive, rememberModel, total }) {
     const el = id => document.getElementById(id);
     const dialog = el('streamDialog');
+    const actions = dialog.querySelector('fieldset');
     const status = el('streamStatus');
     const start = el('startStream');
     const stop = el('stopStream');
@@ -18,7 +19,7 @@ export function setupHandsFree({ parse, confirm, stopLive, rememberModel, total 
     const set = el('setStream');
     const alt = el('alternativeStream');
     const issue = el('streamIssue');
-    let task, stream, timer, wakeLock, reading;
+    let task, stream, timer, wakeLock, reading, guard;
     let words = '';
     const editor = setupTranscript(el('streamTranscript'), parse, result => {
         reading = result;
@@ -71,6 +72,11 @@ export function setupHandsFree({ parse, confirm, stopLive, rememberModel, total 
         } catch { /* Battery saver can override this request. */ }
     }
 
+    function enableActions() {
+        clearTimeout(guard);
+        actions.disabled = false;
+    }
+
     function finish() {
         if (!stream || stop.disabled || stop.hidden) return;
         releaseScreen();
@@ -82,13 +88,19 @@ export function setupHandsFree({ parse, confirm, stopLive, rememberModel, total 
     function review(message) {
         releaseScreen();
         stream = null;
+        const listened = !stop.hidden;
         stop.hidden = live.hidden = true;
         el('streamPartial').textContent = '';
-        if (words) {
-            status.textContent = message ? message + ' Some words may be missing.' : 'Check before saving.';
+        if (listened) {
+            // Stop can finish between taps, or just as the user reaches for it.
+            // Guard the new actions even when a disconnect ended the session.
+            actions.disabled = true;
+            guard = setTimeout(enableActions, 500);
+            status.textContent = message ? message + ' Some words may be missing.'
+                : words ? 'Check before saving.' : 'No words recognized. Type a count or cancel and retry.';
             editor.show(words);
         } else {
-            status.textContent = message || 'No words recognized. Try again.';
+            status.textContent = message || 'Could not start listening. Try again.';
             start.hidden = el('streamIntro').hidden = false;
         }
         el('streamBody').scrollTop = 0;
@@ -153,6 +165,7 @@ export function setupHandsFree({ parse, confirm, stopLive, rememberModel, total 
     }
 
     function close() {
+        enableActions();
         task?.abort();
         task = null;
         stream?.cancel();

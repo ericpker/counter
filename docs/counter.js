@@ -34,7 +34,7 @@ const undo = byId('undo');
 const level = byId('level');
 const storage = byId('storage');
 const key = 'counter.total.v1';
-const typingGuide = 'Use Record for long pauses. Type a total (1–999,999) or “add 6”, or use your keyboard’s mic.';
+const typingGuide = 'Use Hands-free for long pauses. Type a total (1–999,999) or “add 6”, or use your keyboard’s mic.';
 const dictationHelp = /Android/i.test(navigator.userAgent)
     ? 'For Gboard, check Android Settings → Apps → Gboard → Permissions → Microphone. You can also type.'
     : 'Check your keyboard’s mic access and voice typing settings. You can also type.';

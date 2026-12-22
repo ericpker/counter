@@ -45,8 +45,10 @@ export class SpeechStream {
 
     async listen(send) {
         clearTimeout(this.timer);
-        this.callbacks.progress('Waiting for microphone…');
         if (this.controller.signal.aborted) return;
+        // Model loading can outlast focus. Check before triggering a permission prompt.
+        if (document.hidden || !document.hasFocus()) return this.end('Listening interrupted.');
+        this.callbacks.progress('Waiting for microphone…');
         try {
             const node = await this.mic.openWorklet('counter-speech', new URL('pcm.js', import.meta.url));
             if (this.mic.closed || !node) return;
