@@ -351,8 +351,45 @@ void main() {
       await press.up();
       await tester.pumpAndSettle();
       expect(methods().where((m) => m == 'startStream'), hasLength(1));
-      expect(find.text('Start'), findsOneWidget);
+      expect(find.text('No speech recognized.'), findsOneWidget);
       await tap(tester, 'Cancel');
+    },
+  );
+
+  testWidgets(
+    'an interruption before listening allows retry, after ready it leaves an empty review',
+    (tester) async {
+      await open(tester);
+      await tap(tester, 'Hands-free');
+      await tap(tester, 'Start');
+      final first = current();
+      await event(tester, audio, 'end', {'id': first, 'reason': 'interrupted'});
+      expect(find.text('Start').hitTestable(), findsOneWidget);
+      await tap(tester, 'Start');
+      final next = current();
+      expect(next, isNot(first));
+      await event(tester, audio, 'ready', next);
+      await hear(tester, next, 'add two', partial: true);
+      final stop = tester.getCenter(find.text('Stop'));
+      await event(tester, audio, 'end', {'id': next, 'reason': 'interrupted'});
+      await tester.tapAt(stop);
+      await tester.pumpAndSettle();
+      expect(methods(), [
+        'status',
+        'startStream',
+        'discard',
+        'startStream',
+        'discard',
+      ]);
+      expect(find.text('Start'), findsNothing);
+      expect(find.textContaining('Listening interrupted.'), findsOneWidget);
+      expect(find.text('No speech recognized.'), findsOneWidget);
+      expect(find.textContaining('add two'), findsNothing);
+      expect(saved, isEmpty);
+      await tester.enterText(find.byType(TextField), 'add ten');
+      await tester.pumpAndSettle();
+      await tap(tester, 'Set to 17');
+      expect(saved, [17]);
     },
   );
 

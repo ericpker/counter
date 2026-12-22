@@ -131,10 +131,9 @@ class HandsFree extends ChangeNotifier {
       'timeout' => 'Listening timed out.',
       _ => 'Hands-free unavailable. Try again or type a count.',
     };
-    // After Stop, even an empty failed flush must not put Start under a
-    // second tap. Leave the editor available for manual entry.
-    if (error == null ||
-        _text.isNotEmpty ||
+    // Only startup failures offer retry. Once Stop has appeared, replacing
+    // it with Start could reopen the mic as the user reaches for Stop.
+    if (_stage == HandsFreeStage.listening ||
         _stage == HandsFreeStage.stopping) {
       _stage = HandsFreeStage.review;
       if (error != null)
