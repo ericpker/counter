@@ -97,6 +97,43 @@ void main() {
     sequence.step = 10;
     expect(sequence.read('10 20')!.warning, isNull);
   });
+  test('additions preview every term or reject the whole phrase', () {
+    final sequence = CountSequence(
+      parseEnglish,
+      parseAddition: parseEnglishAddition,
+    );
+    for (final step in [1, 10]) {
+      sequence.step = step;
+      for (final item in fixtures['additions'] as List<dynamic>) {
+        final sample = item as Map<String, dynamic>;
+        final text = sample['text'] as String;
+        final reading = sequence.read(text, sample['total'] as int);
+        if (sample['last'] == null) {
+          expect(reading, isNull, reason: text);
+          continue;
+        }
+        expect(reading?.last, sample['last'], reason: text);
+        expect(reading!.calculation, sample['calculation'], reason: text);
+        expect(reading.warning, isNull, reason: text);
+        expect(reading.alternative, isNull, reason: text);
+      }
+    }
+  });
+  test('only accepting an addition ends the previous run', () {
+    expect(CountSequence(parseEnglish).read('add 6', 20), isNull);
+    final sequence = CountSequence(
+      parseEnglish,
+      parseAddition: parseEnglishAddition,
+    );
+    final run = sequence.read('19 20')!;
+    expect(run.calculation, isNull);
+    sequence.accept(run, 20);
+    final proposal = sequence.read('add six', 20)!;
+    expect(proposal.calculation, '20 + 6 = 26');
+    expect(sequence.read('32')!.alternative, 21);
+    sequence.accept(proposal, 26);
+    expect(sequence.read('32')!.warning, isNull);
+  });
   test('only an expected next number resolves a split automatically', () {
     final sequence = CountSequence(parseEnglish);
     sequence.accept(sequence.read('121 122')!, 122);

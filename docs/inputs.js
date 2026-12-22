@@ -41,8 +41,9 @@ export class CountSequence {
 
     // Parse the untouched transcript into { values, split? } or null.
     // A split is a second reading of a single number as a run.
-    constructor(parse) {
+    constructor(parse, parseAddition) {
         this.parse = parse;
+        this.parseAddition = parseAddition;
     }
 
     get step() {
@@ -61,19 +62,33 @@ export class CountSequence {
     }
 
     accept(reading, value) {
+        if (reading.calculation) return this.clear();
         this.running = reading.size > 1 || value === reading.alternative ||
             (this.last !== null && value === this.last + this.step);
         this.last = value;
     }
 
-    read(text) {
+    #readAddition(text, total) {
+        const addition = this.parseAddition?.(text);
+        if (!addition) return null;
+        const { relative, terms } = addition;
+        if (terms.length < (relative ? 1 : 2) || !terms.every(isSpokenCount)) return null;
+        if (relative && total !== 0 && !isSpokenCount(total)) return null;
+        const values = relative ? [total, ...terms] : terms;
+        const last = values.reduce((sum, n) => sum + n, 0);
+        if (!isSpokenCount(last)) return null;
+        const calculation = values.join(' + ') + ' = ' + last;
+        return { last, size: 1, calculation, warning: null, alternative: null };
+    }
+
+    read(text, total = 0) {
         const parsed = this.parse(text);
-        if (!parsed) return null;
+        if (!parsed) return this.#readAddition(text, total);
         const { values, split } = parsed;
         if (!values.length || !values.every(isSpokenCount)) return null;
         if (split && (values.length !== 1 || !isSpokenCount(split.last))) return null;
         const last = values.at(-1);
-        const result = { last, size: values.length, warning: null, alternative: null };
+        const result = { last, size: values.length, calculation: null, warning: null, alternative: null };
         if (split && !(this.running && last === this.last + this.step)) {
             result.alternative = split.last;
             result.warning = splitWarning(split);

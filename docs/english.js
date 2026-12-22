@@ -101,14 +101,31 @@ function parseEnglish(text) {
     return { values, split };
 }
 
+// An initial number replaces the tally. A leading "add" starts with the tally.
+// Each operand must be a single unambiguous number, even after a long pause.
+function parseEnglishAddition(text) {
+    const parts = text.trim().toLowerCase().split(/\badd(?:\s+another)?\b/);
+    if (parts.length < 2) return null;
+    const relative = parts[0] === '';
+    const terms = [];
+    for (let i = relative ? 1 : 0; i < parts.length; i++) {
+        const part = parts[i].trim();
+        const number = parseEnglish(i < parts.length - 1 ? part.replace(/,$/, '') : part);
+        if (!number || number.split || number.values.length !== 1) return null;
+        terms.push(number.values[0]);
+    }
+    return { relative, terms };
+}
+
 // Keep live recognition, the clip model and its parser on the same language.
 export const english = {
     locale: 'en-US',
     parse: parseEnglish,
+    parseAddition: parseEnglishAddition,
     model: 'https://huggingface.co/Andesprit/vosk-small/resolve/4d38d0a236510fb9877d125f2d79e7e6d8edd4a5/vosk-model-small-en-us-0.15.tar.gz',
     modelHash: 'sha256-NcM53lcto/uKUta4JnwoLfaD83DTap96ZhzUR+FVlNw=',
     modelKey: 'counter.english.v1',
     // Include unsupported words so recognition can reject a phrase instead of forcing a count.
     vocabulary: [...small, ...tens, 'hundred', 'thousand', 'and', 'million', 'point',
-        'negative', 'minus', 'plus', 'reset', 'clear', 'stop', '[unk]'],
+        'add', 'another', 'no', 'wait', 'sorry', 'negative', 'minus', 'plus', 'reset', 'clear', 'stop', '[unk]'],
 };

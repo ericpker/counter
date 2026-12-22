@@ -77,6 +77,37 @@ test('tens continue across clips and changing steps clears the previous run', ()
     assert.equal(sequence.read('10 20').warning, null);
 });
 
+test('explicit additions preview every term or reject the whole phrase', () => {
+    const sequence = new CountSequence(english.parse, english.parseAddition);
+    for (const step of [1, 10]) {
+        sequence.step = step;
+        for (const { text, total, last, calculation } of samples.additions) {
+            const reading = sequence.read(text, total);
+            if (last === undefined) {
+                assert.equal(reading, null, text);
+                continue;
+            }
+            assert.equal(reading?.last, last, text);
+            assert.equal(reading.calculation, calculation, text);
+            assert.equal(reading.warning, null, text);
+            assert.equal(reading.alternative, null, text);
+        }
+    }
+});
+
+test('only accepting an addition ends the previous run', () => {
+    assert.equal(new CountSequence(english.parse).read('add 6', 20), null);
+    const sequence = new CountSequence(english.parse, english.parseAddition);
+    const run = sequence.read('19 20');
+    assert.equal(run.calculation, null);
+    sequence.accept(run, 20);
+    const proposal = sequence.read('add six', 20);
+    assert.equal(proposal.calculation, '20 + 6 = 26');
+    assert.equal(sequence.read('32').alternative, 21);
+    sequence.accept(proposal, 26);
+    assert.equal(sequence.read('32').warning, null);
+});
+
 test('only an expected next number resolves a split automatically', () => {
     const sequence = new CountSequence(english.parse);
     sequence.accept(sequence.read('121 122'), 122);

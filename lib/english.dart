@@ -130,3 +130,25 @@ ParsedCount? parseEnglish(String text) {
       : null;
   return (values: values, split: split);
 }
+
+// An initial number replaces the tally. A leading "add" starts with the tally.
+// Each operand must be a single unambiguous number, even after a long pause.
+ParsedAddition? parseEnglishAddition(String text) {
+  final parts = text.trim().toLowerCase().split(
+    RegExp(r'\badd(?:\s+another)?\b'),
+  );
+  if (parts.length < 2) return null;
+  final relative = parts.first.isEmpty;
+  final terms = <int>[];
+  for (var i = relative ? 1 : 0; i < parts.length; i++) {
+    final part = parts[i].trim();
+    final number = parseEnglish(
+      i < parts.length - 1 ? part.replaceFirst(RegExp(r',$'), '') : part,
+    );
+    if (number == null || number.split != null || number.values.length != 1) {
+      return null;
+    }
+    terms.add(number.values.single);
+  }
+  return (relative: relative, terms: terms);
+}

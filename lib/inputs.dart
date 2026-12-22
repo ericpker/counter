@@ -22,6 +22,7 @@ bool _isSpokenCount(int value) => value >= 1 && value <= _maxSpokenCount;
 /// A split is a second reading of a single number as a run.
 typedef CountSplit = ({String source, bool digits, int last});
 typedef ParsedCount = ({List<int> values, CountSplit? split});
+typedef ParsedAddition = ({bool relative, List<int> terms});
 
 String _splitWarning(CountSplit split) {
   final kind = split.digits ? 'digits' : 'counts';
@@ -44,18 +45,29 @@ String _sequenceWarning(
 }
 
 class CountReading {
-  const CountReading(this.last, this.size, {this.warning, this.alternative});
+  const CountReading(
+    this.last,
+    this.size, {
+    this.warning,
+    this.alternative,
+    this.calculation,
+  });
   final int last;
   final int size;
   final String? warning;
   final int? alternative;
+  final String? calculation;
 }
 
 // Only confirmed results can establish continuity between short recordings.
 class CountSequence {
-  CountSequence(this._parse);
+  CountSequence(
+    this._parse, {
+    ParsedAddition? Function(String text)? parseAddition,
+  }) : _parseAddition = parseAddition;
 
   final ParsedCount? Function(String text) _parse;
+  final ParsedAddition? Function(String text)? _parseAddition;
   int _step = 1;
   int? _last;
   bool _running = false;
@@ -76,6 +88,10 @@ class CountSequence {
   }
 
   void accept(CountReading reading, int value) {
+    if (reading.calculation != null) {
+      clear();
+      return;
+    }
     _running =
         reading.size > 1 ||
         value == reading.alternative ||
@@ -83,9 +99,23 @@ class CountSequence {
     _last = value;
   }
 
-  CountReading? read(String text) {
+  CountReading? _readAddition(String text, int total) {
+    final addition = _parseAddition?.call(text);
+    if (addition == null) return null;
+    final (:relative, :terms) = addition;
+    if (terms.length < (relative ? 1 : 2) || !terms.every(_isSpokenCount)) {
+      return null;
+    }
+    if (relative && total != 0 && !_isSpokenCount(total)) return null;
+    final values = [if (relative) total, ...terms];
+    final last = values.reduce((sum, n) => sum + n);
+    if (!_isSpokenCount(last)) return null;
+    return CountReading(last, 1, calculation: '${values.join(' + ')} = $last');
+  }
+
+  CountReading? read(String text, [int total = 0]) {
     final parsed = _parse(text);
-    if (parsed == null) return null;
+    if (parsed == null) return _readAddition(text, total);
     final (:values, :split) = parsed;
     if (values.isEmpty || !values.every(_isSpokenCount)) return null;
     if (split != null && (values.length != 1 || !_isSpokenCount(split.last))) {
