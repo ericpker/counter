@@ -187,6 +187,75 @@ void main() {
     expect(find.text('Start listening'), findsOneWidget);
   });
 
+  testWidgets('check a miscount before saving, keep either result and undo', (
+    tester,
+  ) async {
+    await open(tester);
+    await tap(tester, 'Speech');
+    final id = await start(tester);
+    await event(tester, id, 'speech', '28, 29, 20, 21');
+    expect(saved, 0);
+    expect(
+      find.textContaining('After 29, expected 30 but got 20'),
+      findsOneWidget,
+    );
+    await event(tester, id, 'speech', 'four');
+    await tap(tester, 'Use 31');
+    expect(saved, 31);
+    expect(find.text('Use 21'), findsNothing);
+    await tap(tester, 'Undo');
+    expect(saved, 0);
+    await event(tester, await start(tester), 'speech', '98 99 100');
+    expect(saved, 100);
+    await event(tester, await start(tester), 'speech', '90 91');
+    expect(saved, 100);
+    expect(find.textContaining('expected 101 but got 90'), findsOneWidget);
+    await tap(tester, 'Use 91');
+    expect(saved, 91);
+    await tap(tester, 'Undo');
+    expect(saved, 100);
+    await event(tester, await start(tester), 'speech', '1234');
+    expect(saved, 100);
+    await tap(tester, 'Use 1234');
+    expect(saved, 1234);
+  });
+
+  testWidgets('a pending correction expires on retry, edit, reset and exit', (
+    tester,
+  ) async {
+    await open(tester);
+    tester.view.physicalSize = const Size(320, 568);
+    await tap(tester, 'Speech');
+    Future<void> repeat() async {
+      await event(tester, await start(tester), 'speech', 'seven eight eight');
+      expect(find.text('Use 9'), findsOneWidget);
+      expect(tester.getRect(find.text('Use 9')).bottom, lessThanOrEqualTo(568));
+    }
+
+    await repeat();
+    await tap(tester, 'Cancel');
+    expect(saved, 0);
+    await repeat();
+    await start(tester);
+    expect(find.text('Use 9'), findsNothing);
+    await tap(tester, 'Stop');
+    await repeat();
+    await tester.ensureVisible(find.byIcon(Icons.add));
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pumpAndSettle();
+    expect(saved, 1);
+    expect(find.text('Use 9'), findsNothing);
+    await repeat();
+    await tap(tester, 'Reset');
+    await tap(tester, 'Cancel');
+    expect(find.text('Use 9'), findsNothing);
+    await repeat();
+    await tap(tester, 'Tap');
+    expect(find.text('Use 9'), findsNothing);
+    expect(saved, 1);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('tap, reset and mode changes cancel speech in progress', (
     tester,
   ) async {

@@ -23,14 +23,18 @@ class Microphone extends ChangeNotifier {
   int _next = 0;
   int? _session;
   int? _previous;
+  final _sequence = CountSequence();
+  CountReading? _pending;
   SoundGate _gate = SoundGate();
 
   bool get active => _session != null;
   bool get canUndo => _previous != null;
+  CountReading? get pending => _pending;
 
   void select(InputMode value) {
     if (mode == value) return;
     _stop();
+    _sequence.clear();
     _previous = null;
     mode = value;
     notifyListeners();
@@ -44,6 +48,7 @@ class Microphone extends ChangeNotifier {
     if (mode == InputMode.tap) return;
     _gate = SoundGate();
     _previous = null;
+    _pending = null;
     final id = ++_next;
     _session = id;
     status = 'Starting…';
@@ -80,13 +85,15 @@ class Microphone extends ChangeNotifier {
         return;
       case 'speech':
         if (mode != InputMode.speech || data is! String) return;
-        final n = spokenTotal(data);
-        _ended(
-          n == null ? 'Try a count from one to ninety-nine.' : 'Heard $n.',
-        );
-        if (n != null && n != read()) {
-          _previous = read();
-          write(n);
+        final reading = _sequence.read(data);
+        if (reading == null) {
+          _ended('Try an English count from 1 to 999,999.');
+        } else if (reading.warning != null) {
+          _ended(reading.warning!);
+          _pending = reading;
+        } else {
+          _ended('Heard ${reading.last}.');
+          _apply(reading, reading.last);
         }
       case 'end':
         _ended(switch (data) {
@@ -118,12 +125,13 @@ class Microphone extends ChangeNotifier {
 
   void _stop([String message = '']) {
     final id = _session;
+    _pending = null;
     _ended(message);
     if (id != null) unawaited(_cancel(id));
   }
 
   void stop() {
-    if (active) {
+    if (active || _pending != null) {
       _stop();
       notifyListeners();
     }
@@ -133,6 +141,24 @@ class Microphone extends ChangeNotifier {
     if (mode != InputMode.speech) return;
     _stop();
     _previous = null;
+    _sequence.clear();
+    notifyListeners();
+  }
+
+  void _apply(CountReading reading, int value) {
+    _sequence.accept(reading, value);
+    if (value == read()) return;
+    _previous = read();
+    write(value);
+  }
+
+  void confirm(CountReading reading, int value) {
+    if (reading != _pending ||
+        (value != reading.last && value != reading.alternative))
+      return;
+    _pending = null;
+    status = 'Set to $value.';
+    _apply(reading, value);
     notifyListeners();
   }
 
@@ -140,6 +166,7 @@ class Microphone extends ChangeNotifier {
     final previous = _previous;
     if (previous == null) return;
     _previous = null;
+    _sequence.clear();
     status = '';
     write(previous);
     notifyListeners();

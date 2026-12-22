@@ -11,10 +11,11 @@
 - [x] Offer [keyboard dictation](README.md#keyboard-dictation) with a number preview, explicit confirmation and Undo. Show it by default when the browser lacks speech recognition. Explain Android app permissions before site permissions on a mic block.
 - [x] Support [local recording and file recognition](README.md#record-or-open-audio) on the web. Keep recording, playback and saving independent of the optional model download. Preview the proposed number before applying it.
 - [x] Put **Record** and **Open file** directly on the Speech screen. Read clips automatically after setup and ask before replacing a missing model.
+- [x] Recognize English counts through 999,999. [Flag possible miscounts](README.md#check-a-possible-miscount) within a phrase and across accepted counts, then wait for a choice on both clients.
 - [ ] Test **Speech → Record** on the Pixel. Save and reopen a clip, try “twenty one” and “one two three four”, check recognition time and Undo, and verify mic release on interruption.
 - [ ] Open the [live site](https://ericpker.github.io/counter/) in Firefox on Android. In **Speech**, tap the empty field and check the **No text yet** guidance. Try [keyboard dictation](README.md#keyboard-dictation), confirm 21 and undo. Retest **Sounds → Start listening** after the [microphone checks](README.md#microphone-help). Check denial, retry, an active meter and Stop.
 - [ ] Run the [phone checks](README.md#phone-checks). Compare a 20-item tally by touch, by volume key and by distinct sounds. Note missed inputs, accidental doubles and speech transcription errors.
 
 ## After testing
 
-Use the first trial to decide whether microphone sensitivity, broader number support or a second volume mapping would improve accuracy. Preserve the instant tap workflow and keep microphone use optional.
+Use the first trial to decide whether microphone sensitivity, additional counting patterns or a second volume mapping would improve accuracy. Preserve the instant tap workflow and keep microphone use optional.

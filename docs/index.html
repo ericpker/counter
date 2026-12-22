@@ -71,10 +71,18 @@
         </div>
         <button id="listen" class="strong" aria-describedby="guide">Start listening</button>
         <form id="dictate" hidden>
-          <input id="phrase" type="text" aria-label="Spoken count" aria-describedby="guide status"
+          <input id="phrase" type="text" aria-label="Spoken count" aria-describedby="guide status issue"
                  placeholder="e.g. twenty one" autocomplete="off" spellcheck="false" enterkeyhint="done">
           <button id="apply" type="submit" class="strong" disabled>Set total</button>
         </form>
+      </div>
+      <div id="review" hidden>
+        <p id="issue" role="status"></p>
+        <div class="countChoices">
+          <button id="lastNumber"></button>
+          <button id="projected"></button>
+          <button id="cancelCount">Cancel</button>
+        </div>
       </div>
     </section>
   </main>
@@ -95,7 +103,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
       </button>
     </header>
-    <p id="clipGuide">Say a number from 1 to 99 in English. Audio stays on this device.</p>
+    <p id="clipGuide">Count in English from 1 to 999,999. Audio stays on this device.</p>
     <div id="clipSource">
       <div class="clipActions">
         <button id="record" class="strong">Record</button>
@@ -111,9 +119,12 @@
       </div>
       <p id="downloadInfo">Download 44 MB from jsDelivr and Hugging Face to read this and future clips automatically. Audio stays on this device.</p>
     </div>
-    <p id="clipStatus" role="status"></p>
+    <p id="clipStatus" role="status" tabindex="-1"></p>
     <button id="readClip" class="strong" aria-describedby="downloadInfo" hidden>Read count</button>
-    <button id="setClip" class="strong" hidden></button>
+    <div class="countChoices">
+      <button id="setClip" class="strong" hidden></button>
+      <button id="alternativeClip" hidden></button>
+    </div>
   </dialog>
 </body>
 </html>

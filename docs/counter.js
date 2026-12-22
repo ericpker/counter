@@ -1,4 +1,4 @@
-import { spokenTotal } from './inputs.js';
+import { CountSequence } from './inputs.js';
 import { Microphone, micBlocked, unavailable } from './microphone.js';
 import { setupClips } from './clips.js';
 
@@ -17,16 +17,22 @@ const keyboard = byId('keyboard');
 const dictate = byId('dictate');
 const phrase = byId('phrase');
 const apply = byId('apply');
+const review = byId('review');
+const issue = byId('issue');
+const lastNumber = byId('lastNumber');
+const projected = byId('projected');
+const sequence = new CountSequence();
+let pending = null;
 const guide = byId('guide');
 const status = byId('status');
 const undo = byId('undo');
 const level = byId('level');
 const storage = byId('storage');
 const key = 'counter.total.v1';
-const typingGuide = 'Record, type or use your keyboard’s mic. Check the last number (1–99).';
+const typingGuide = 'Record, type or use your keyboard’s mic. Count from 1 to 999,999 in English.';
 const dictationHelp = /Android/i.test(navigator.userAgent)
-    ? 'Type or dictate 1–99. For Gboard, check Android Settings → Apps → Gboard → Permissions → Microphone.'
-    : 'Type or dictate 1–99. Check your keyboard’s mic access and voice typing settings.';
+    ? 'For Gboard, check Android Settings → Apps → Gboard → Permissions → Microphone. You can also type.'
+    : 'Check your keyboard’s mic access and voice typing settings. You can also type.';
 let mode = 'tap';
 let session = null;
 let permissionCheck = null;
@@ -57,10 +63,12 @@ function load() {
     render();
 }
 
-function change(n) {
+function change(n, reading = null) {
     if (!Number.isSafeInteger(n) || n < 0 || dialog.open) return;
     if (mode === 'speech' && session) stop();
-    if (!dictate.hidden) clearDraft();
+    if (!dictate.hidden || pending) clearDraft();
+    if (reading) sequence.accept(reading, n);
+    else sequence.clear();
     if (previous !== null) {
         previous = null;
         status.textContent = '';
@@ -78,15 +86,32 @@ function change(n) {
     }
 }
 
-function applySpeech(number) {
-    if (number === count) return;
+function applySpeech(reading, number) {
+    if (number === count) {
+        clearDraft();
+        sequence.accept(reading, number);
+        return;
+    }
     const before = count;
-    change(number);
+    change(number, reading);
     previous = before;
     undo.hidden = false;
 }
 
+function showReview(reading) {
+    pending = reading?.warning ? reading : null;
+    review.hidden = !pending;
+    apply.hidden = Boolean(pending);
+    issue.textContent = pending?.warning ?? '';
+    if (!pending) return;
+    lastNumber.textContent = 'Use ' + pending.last;
+    projected.hidden = pending.alternative === null;
+    if (!projected.hidden) projected.textContent = 'Use ' + pending.alternative;
+    review.scrollIntoView({ block: 'nearest' });
+}
+
 function clearDraft() {
+    showReview(null);
     phrase.value = '';
     phrase.removeAttribute('aria-invalid');
     if (!dictate.hidden) guide.textContent = typingGuide;
@@ -139,7 +164,7 @@ function showControls(useKeyboard = false) {
         guide.textContent = 'Press Start listening to count distinct sounds. Audio stays on your device.';
         checkPermission();
     } else {
-        guide.textContent = 'Say “twenty one” for 21. The last English number (1–99) sets the total. Your browser may send audio to a speech service.';
+        guide.textContent = 'Say “twenty one” for 21 (English, 1–999,999). Start listening may send audio to a speech service. Record keeps audio here.';
     }
     mic.scrollIntoView({ block: 'nearest' });
 }
@@ -148,6 +173,7 @@ function choose(next) {
     if (mode === next) return;
     stop();
     clearDraft();
+    sequence.clear();
     previous = null;
     undo.hidden = true;
     mode = next;
@@ -161,6 +187,7 @@ function choose(next) {
 function start() {
     if (document.hidden || dialog.open || clip.open || mic.hidden || listen.hidden) return;
     permissionCheck = null;
+    showReview(null);
     previous = null;
     undo.hidden = true;
     status.textContent = mode === 'sounds' ? 'Waiting for microphone…' : 'Starting…';
@@ -176,9 +203,17 @@ function start() {
         },
         hit: () => change(count + 1),
         level: value => { level.value = value; },
-        end(message, number) {
+        end(message, text) {
             stop(message);
-            if (number !== undefined) applySpeech(number);
+            if (text !== undefined) {
+                const reading = sequence.read(text);
+                if (reading?.warning) {
+                    showReview(reading);
+                    return;
+                }
+                if (reading) applySpeech(reading, reading.last);
+                status.textContent = reading ? 'Heard ' + reading.last + '.' : 'Try an English count from 1 to 999,999.';
+            }
             // A multi-line error can push the retry button below a short screen.
             mic.scrollIntoView({ block: 'nearest' });
         },
@@ -191,6 +226,7 @@ add.addEventListener('click', () => change(count + 1));
 subtract.addEventListener('click', () => change(count - 1));
 reset.addEventListener('click', () => {
     if (session) stop();
+    if (pending) clearDraft();
     byId('confirm').textContent = 'Your total of ' + count + ' will go back to zero.';
     dialog.returnValue = 'cancel';
     dialog.showModal();
@@ -203,8 +239,9 @@ dialog.addEventListener('close', () => {
 });
 for (const button of methods) button.addEventListener('click', () => choose(button.dataset.mode));
 listen.addEventListener('click', () => session ? stop() : start());
-setupClips(confirmTotal, () => {
+setupClips(sequence, confirmTotal, () => {
     if (session) stop();
+    if (pending && dictate.hidden) clearDraft();
 });
 keyboard.addEventListener('click', () => {
     stop();
@@ -219,27 +256,27 @@ function previewCount(event) {
     }
     // A keyboard's mic permission is private to that app. Report only what arrived here.
     const empty = !phrase.value.trim();
-    const number = event.isComposing ? null : spokenTotal(phrase.value);
-    const invalid = !empty && !event.isComposing && number === null;
+    const reading = event.isComposing ? null : sequence.read(phrase.value);
+    const invalid = !empty && !event.isComposing && reading === null;
     phrase.setAttribute('aria-invalid', String(invalid));
-    apply.disabled = number === null;
-    apply.textContent = number === null ? 'Set total' : 'Set to ' + number;
-    status.textContent = empty ? 'No text yet.' : invalid ? 'Try 1–99.' : '';
+    apply.disabled = !reading || Boolean(reading.warning);
+    apply.textContent = apply.disabled ? 'Set total' : 'Set to ' + reading.last;
+    status.textContent = empty ? 'No text yet.' : invalid ? 'Try 1–999,999.' : '';
     const hint = empty ? dictationHelp : typingGuide;
     if (guide.textContent !== hint) {
         guide.textContent = hint;
         mic.scrollIntoView({ block: 'nearest' });
     }
+    showReview(reading);
 }
 phrase.addEventListener('focus', event => {
     if (!phrase.value) previewCount(event);
 });
 phrase.addEventListener('input', previewCount);
 phrase.addEventListener('compositionend', previewCount);
-function confirmTotal(number) {
-    if (number === null || document.hidden || dialog.open || clip.open || mode !== 'speech') return;
-    if (number === count) clearDraft();
-    else applySpeech(number);
+function confirmTotal(reading, number) {
+    if (!reading || number === null || document.hidden || dialog.open || clip.open || mode !== 'speech') return;
+    applySpeech(reading, number);
     status.textContent = 'Set to ' + number + '.';
     if (undo.hidden) phrase.blur();
     else undo.focus({ preventScroll: true });
@@ -248,7 +285,15 @@ function confirmTotal(number) {
 dictate.addEventListener('submit', event => {
     event.preventDefault();
     if (dictate.hidden || apply.disabled) return;
-    confirmTotal(spokenTotal(phrase.value));
+    const reading = sequence.read(phrase.value);
+    if (reading && !reading.warning) confirmTotal(reading, reading.last);
+});
+lastNumber.addEventListener('click', () => confirmTotal(pending, pending?.last));
+projected.addEventListener('click', () => confirmTotal(pending, pending?.alternative));
+byId('cancelCount').addEventListener('click', () => {
+    clearDraft();
+    if (dictate.hidden) listen.focus();
+    else phrase.focus();
 });
 undo.addEventListener('click', () => {
     if (previous !== null) change(previous);
@@ -265,7 +310,7 @@ document.addEventListener('keydown', event => {
 });
 function leave() {
     permissionCheck = null;
-    if (!dictate.hidden && phrase.value) clearDraft();
+    if (pending || (!dictate.hidden && phrase.value)) clearDraft();
     if (session) stop('Listening stopped.');
 }
 document.addEventListener('visibilitychange', () => {

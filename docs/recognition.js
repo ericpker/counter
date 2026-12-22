@@ -6,7 +6,7 @@ const model = 'https://huggingface.co/Andesprit/vosk-small/resolve/4d38d0a236510
 const modelHash = 'sha256-NcM53lcto/uKUta4JnwoLfaD83DTap96ZhzUR+FVlNw=';
 const sampleRate = 16000;
 // Let the recognizer report unsupported words rather than forcing them into a valid count.
-const grammar = JSON.stringify([...countWords, 'hundred', 'thousand', 'million', 'point',
+const grammar = JSON.stringify([...countWords, 'million', 'point',
     'negative', 'minus', 'plus', 'reset', 'clear', 'stop', '[unk]']);
 
 async function samplesFrom(clip) {

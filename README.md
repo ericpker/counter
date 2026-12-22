@@ -16,8 +16,16 @@ One tally with a large **+** button, **Subtract one** and a confirmed reset. The
 For live microphone input, choose **Sounds** or **Speech** and press **Start listening** where available. Choosing the mode alone never requests microphone access. Tap **Stop** to cancel live listening. Changing modes, leaving the screen or opening Reset ends capture. Listening never starts automatically on return.
 
 - **Sounds** adds one for each distinct burst. Try four taps with a short pause between them. A steady tone counts once. Noise, echoes and connected syllables can affect the result. Audio levels are processed on the device. Counter keeps no recording.
-- **Speech** listens for one phrase in English, then stops. Say “one two three four” to set the total to 4, or “twenty one” to set it to 21. **Undo** restores the previous total. A manual change cancels pending speech. Names, commands, zero and unrecognized phrases leave the count alone. The trial supports 1–99. Recognition can join digits, so check the result.
+- **Speech** listens for one English phrase from **1 to 999,999**, then stops. Say “one two three four” for 4 or “one hundred and one” for 101. **Undo** restores the previous total. A manual change cancels pending speech. Names, commands, zero and unrecognized phrases leave the count alone.
 - Live speech recognition may send audio to a device or browser service. Android requests offline recognition when possible. For on-device processing in the browser, use **Sounds** for distinct noises or **Speech → Record** for spoken counts.
+
+### Check a possible miscount
+
+If you say **28, 29, 20, 21**, Counter flags the first break after 29. Your tally stays unchanged until you choose **Use 21** for the last number or **Use 31** if each number represented one item. You can also cancel and try again. A repeat or a skipped number gets the same check. If both readings end at the same number, there is only one choice to confirm.
+
+After a sequence or two consecutive single numbers, Counter checks the next phrase against the last accepted count. A manual change, Undo or switching away from Speech starts fresh. The check uses the recognized words, so a missed word or a self-correction can change the suggestion.
+
+For typed counts, separate numbers with spaces or a comma and space. Use `1,234` for one thousand two hundred thirty-four. If dictation joins a run into `1234` or `99,100`, Counter asks which reading you meant unless the larger value is already the next expected count.
 
 ### Record or open audio
 
@@ -31,7 +39,7 @@ On the [website](https://ericpker.github.io/counter/), choose **Speech**. Record
 
 **Download and read** requests about **44 MB** on first use. Counter gets a [Vosk browser runtime](https://www.npmjs.com/package/@lichess-org/vosk-browser/v/0.0.3) from jsDelivr and a [packaged copy](https://huggingface.co/Andesprit/vosk-small) of the [small US English model](https://alphacephei.com/vosk/models) from Hugging Face. The browser checks the files against pinned hashes. These hosts see download requests. Your clip and recognized words stay on the device. There is no API key or per-count fee.
 
-Counter remembers a successful setup on this browser. It can reuse the cached runtime and the model in IndexedDB. If the model is missing, Counter asks before downloading it again. The runtime may need a connection if its browser cache expires. WebAssembly, storage and enough memory are required. If recognition fails, you can still save a recording or type the number. This experiment targets short English counts from 1 to 99. It can confuse similar sounds such as “eighteen” and “eighty”.
+Counter remembers a successful setup on this browser. It can reuse the cached runtime and the model in IndexedDB. If the model is missing, Counter asks before downloading it again. The runtime may need a connection if its browser cache expires. WebAssembly, storage and enough memory are required. If recognition fails, you can still save a recording or type the number. Check for similar sounds such as “eighteen” and “eighty”.
 
 ### Keyboard dictation
 
@@ -115,3 +123,4 @@ For a separate model check, use **Speech → Open file** with a short synthetic 
 4. In the app or a supported browser, try **Speech** with “one two three four”, check for 4 and tap Undo. Confirm you can cancel before a result, adjust manually and see Stop in portrait and landscape.
 5. In Firefox for Android, try [keyboard dictation](#keyboard-dictation). The tally should stay unchanged until you confirm. Verify **Undo**, then switch to **Sounds**.
 6. Try [Speech → Record](#record-or-open-audio). Save a count, close the dialog, reopen the file and read it. Check mic release, first download, automatic preview on the next clip and Undo. Try switching apps during recording and canceling a read.
+7. In both clients, say “twenty eight, twenty nine, twenty, twenty one”. Check the warning and the unchanged total. Choose 31 and undo it. Try “ninety nine, one hundred, one hundred and one” and check for 101.

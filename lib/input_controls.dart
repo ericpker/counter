@@ -71,7 +71,7 @@ class _InputControlsState extends State<InputControls> {
           const SizedBox(height: 12),
           Text(
             speech
-                ? 'Say a count in English (1–99). The last number sets the total. Android may send audio to a speech service.'
+                ? 'Count in English (1–999,999). Check any jumps before setting the total. Android may send audio to a speech service.'
                 : 'Each distinct sound adds one. Pause briefly between sounds. Audio stays on this device.',
           ),
           if (mic.status.isNotEmpty)
@@ -90,6 +90,17 @@ class _InputControlsState extends State<InputControls> {
                   ),
                   if (mic.canUndo)
                     TextButton(onPressed: mic.undo, child: const Text('Undo')),
+                  if (mic.pending case final reading?) ...[
+                    for (final value in [reading.last, ?reading.alternative])
+                      OutlinedButton(
+                        onPressed: () => mic.confirm(reading, value),
+                        child: Text('Use $value'),
+                      ),
+                    TextButton(
+                      onPressed: mic.stop,
+                      child: const Text('Cancel'),
+                    ),
+                  ],
                   if (mic.active && !speech)
                     SizedBox(
                       width: 92,

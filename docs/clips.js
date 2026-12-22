@@ -1,5 +1,4 @@
 import { Microphone } from './microphone.js';
-import { spokenTotal } from './inputs.js';
 import { readCount } from './recognition.js';
 
 function recordingName(type) {
@@ -8,7 +7,7 @@ function recordingName(type) {
     return 'counter.' + (extensions[format] || 'audio');
 }
 
-export function setupClips(confirm, stopLive) {
+export function setupClips(sequence, confirm, stopLive) {
     const el = id => document.getElementById(id);
     const dialog = el('clip');
     const record = el('record');
@@ -21,13 +20,14 @@ export function setupClips(confirm, stopLive) {
     const info = el('downloadInfo');
     const read = el('readClip');
     const set = el('setClip');
+    const alternative = el('alternativeClip');
     const canRecord = Boolean(window.isSecureContext && navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
     const hint = canRecord ? '' : 'Recording unavailable here. Open a file or use the live site.';
     let mic;
     let job;
     let timeout;
     let clip;
-    let number;
+    let reading;
 
     // This hint survives reloads. The worker still checks the actual cache before a large download.
     const modelKey = 'counter.english.v1';
@@ -76,10 +76,10 @@ export function setupClips(confirm, stopLive) {
             audio.load();
             save.removeAttribute('href');
         }
-        clip = number = null;
+        clip = reading = null;
         file.value = '';
         read.disabled = false;
-        set.hidden = read.hidden = el('clipPreview').hidden = true;
+        alternative.hidden = set.hidden = read.hidden = el('clipPreview').hidden = true;
         el('clipSource').hidden = false;
     }
 
@@ -151,7 +151,7 @@ export function setupClips(confirm, stopLive) {
         preview(selected, false);
     });
     audio.addEventListener('error', () => {
-        if (clip && audio.error && !job && number === null) {
+        if (clip && audio.error && !job && reading === null) {
             status.textContent = 'Cannot play this file. Try reading it or choose a WAV file.';
         }
     });
@@ -182,27 +182,33 @@ export function setupClips(confirm, stopLive) {
             if (request.signal.aborted) return;
             rememberModel(text !== null);
             if (text === null) return stopReading('The saved model is missing. Download it again to continue.');
-            number = spokenTotal(text);
-            if (number === null) {
-                stopReading('No clear count. Try a short English number from 1 to 99.');
+            reading = sequence.read(text);
+            if (!reading) {
+                stopReading('No clear count. Try an English number from 1 to 999,999.');
                 return;
             }
-            stopReading('Heard “' + text + '”. Check the number before setting it.');
-            set.textContent = 'Set to ' + number;
+            stopReading(reading.warning || 'Heard “' + text + '”. Check the number before setting it.');
+            set.textContent = (reading.warning ? 'Use ' : 'Set to ') + reading.last;
+            set.classList.toggle('strong', !reading.warning);
+            alternative.hidden = reading.alternative === null;
+            if (!alternative.hidden) alternative.textContent = 'Use ' + reading.alternative;
             read.hidden = true;
             set.hidden = false;
-            set.focus();
+            // Enter must not pick a side when recognition finishes.
+            (reading.warning ? status : set).focus();
         } catch (error) {
             if (!request.signal.aborted) stopReading(error.message);
         }
     }
     read.addEventListener('click', readAudio);
-    set.addEventListener('click', () => {
-        if (number === null || !dialog.open || document.hidden) return;
-        const result = number;
+    function chooseNumber(number) {
+        if (!reading || number === null || !dialog.open || document.hidden) return;
+        const result = reading;
         close();
-        confirm(result);
-    });
+        confirm(result, number);
+    }
+    set.addEventListener('click', () => chooseNumber(reading?.last));
+    alternative.addEventListener('click', () => chooseNumber(reading?.alternative));
     discard.addEventListener('click', () => {
         if (save.hidden) {
             file.click();

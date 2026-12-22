@@ -191,7 +191,12 @@ form div { justify-content: end; }
 #discardClip { padding-inline: .3rem; }
 #clip #clipStatus:empty { display: none; }
 #clip #clipStatus { margin-top: .75rem; font-weight: 650; color: var(--ink); overflow-wrap: anywhere; }
-#readClip, #setClip { width: 100%; margin-top: .85rem; }
+#readClip { width: 100%; margin-top: .85rem; }
+#review { margin-top: .75rem; }
+#issue { font-weight: 600; color: var(--rust); }
+.countChoices { display: flex; flex-wrap: wrap; gap: .5rem; }
+.countChoices button { flex: auto; margin-top: .6rem; }
+.countChoices button:not(.strong, #cancelCount) { background: var(--panel); }
 @media (width >= 34rem) and (orientation: landscape), (width >= 56rem) {
     main { width: min(100%, 59rem); min-height: min(100svh, 63rem); padding: 2rem 3rem; gap: 2rem; }
     header { padding-bottom: 1rem; border-bottom: 1px solid var(--edge); }
@@ -218,7 +223,7 @@ form div { justify-content: end; }
     #subtract { min-height: 44px; }
     #clip { width: 36rem; max-width: 95vw; max-height: 96dvh; padding-block: .4rem .7rem; }
     #clipPreview { margin-top: 0; }
-    #clip #clipStatus, #readClip, #setClip { margin-top: .4rem; }
+    #clip #clipStatus, #readClip, .countChoices button { margin-top: .4rem; }
 }
 @media (height < 900px) {
     .feedback { min-height: 52px; }

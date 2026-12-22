@@ -250,6 +250,25 @@ async function checkRecording(page, url) {
     assert.equal(await page.evaluate(() => window.calls), 0);
     await page.tap('#closeClip');
     assert.equal(await page.textContent('#total'), '1');
+    await page.evaluate(() => { window.reading = 'twenty eight twenty nine twenty twenty one'; });
+    await page.setInputFiles('#audioFile', clip);
+    await page.waitForSelector('#alternativeClip:visible');
+    assert.match(await page.textContent('#clipStatus'), /After 29, expected 30 but got 20/);
+    assert.equal(await page.textContent('#setClip'), 'Use 21');
+    assert.equal(await page.textContent('#alternativeClip'), 'Use 31');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.textContent('#total'), '1');
+    await page.tap('#alternativeClip');
+    assert.equal(await page.textContent('#total'), '31');
+    await page.evaluate(() => { window.reading = 'twenty twenty one'; });
+    await page.setInputFiles('#audioFile', clip);
+    await page.waitForSelector('#alternativeClip:visible');
+    assert.match(await page.textContent('#clipStatus'), /After 31, expected 32 but got 20/);
+    assert.equal(await page.textContent('#alternativeClip'), 'Use 33');
+    await page.tap('#closeClip');
+    assert.equal(await page.textContent('#total'), '31');
+    await page.tap('#undo');
+    assert.equal(await page.textContent('#total'), '1');
     await page.evaluate(() => { window.reading = 'missing'; });
     await page.setInputFiles('#audioFile', clip);
     await page.waitForFunction(() => document.querySelector('#clipStatus').textContent.includes('missing'));
@@ -551,7 +570,7 @@ async function checkDictation(page, url) {
     await field.dispatchEvent('compositionend');
     assert.equal(await page.textContent('#apply'), 'Set to 9');
     await total(1);
-    for (const invalid of ['zero', 'one hundred', 'minus two', '3.5']) {
+    for (const invalid of ['zero', 'one million', 'minus two', '3.5']) {
         await field.fill(invalid);
         assert.ok(await page.isDisabled('#apply'));
         await field.press('Enter');
@@ -577,6 +596,65 @@ async function checkDictation(page, url) {
     assert.equal(await page.evaluate(() => window.calls), 0);
     await page.reload();
     await total(3);
+}
+
+async function checkCounts(page, url) {
+    await page.addInitScript(installTestInputs);
+    await page.goto(url);
+    const total = async value => {
+        assert.equal(await page.textContent('#total'), String(value));
+        assert.equal(await page.evaluate(() => localStorage.getItem('counter.total.v1')), String(value));
+    };
+    const say = async words => {
+        await page.tap('#listen');
+        await page.evaluate(text => window.requests.at(-1).send(text), words);
+    };
+    await page.tap('#add');
+    await page.tap('[data-mode=speech]');
+    await say('twenty eight twenty nine twenty twenty one');
+    await total(1);
+    assert.match(await page.textContent('#issue'), /After 29, expected 30 but got 20/);
+    assert.equal(await page.textContent('#projected'), 'Use 31');
+    assert.equal(await page.textContent('#lastNumber'), 'Use 21');
+    await page.evaluate(() => window.requests.at(-1).send('one'));
+    await page.tap('#projected');
+    await total(31);
+    await page.tap('#undo');
+    await total(1);
+    await say('ninety nine one hundred one hundred one');
+    await total(101);
+    await say('90 91');
+    await total(101);
+    assert.match(await page.textContent('#issue'), /expected 102 but got 90/);
+    await page.tap('#lastNumber');
+    await total(91);
+    await say('92 92');
+    await page.tap('#add');
+    assert.ok(await page.isHidden('#review'));
+    await total(92);
+    await page.tap('#keyboard');
+    await page.fill('#phrase', '28, 29, 20, 21');
+    await page.press('#phrase', 'Enter');
+    await total(92);
+    assert.ok(await page.isVisible('#review'));
+    await page.fill('#phrase', '28, 29, 30, 31');
+    assert.ok(await page.isHidden('#review'));
+    await page.press('#phrase', 'Enter');
+    await total(31);
+    await page.tap('#undo');
+    await total(92);
+    await page.fill('#phrase', '1234');
+    assert.match(await page.textContent('#issue'), /separate digits/);
+    await page.tap('#lastNumber');
+    await total(1234);
+    await page.fill('#phrase', 'one thousand two hundred thirty five');
+    await page.tap('#apply');
+    await total(1235);
+    await page.fill('#phrase', '1 3');
+    await page.tap('[data-mode=tap]');
+    assert.ok(await page.isHidden('#review'));
+    await page.reload();
+    await total(1235);
 }
 
 async function checkFallback(page, url) {
@@ -622,7 +700,8 @@ try {
     const standalone = pathToFileURL(resolve('build/Counter.html')).href;
     browser = process.argv.includes('--firefox') ? await firefox.launch()
         : await chromium.launch({ channel: 'chrome', chromiumSandbox: true });
-    for (const [check, url] of [[checkRecording, rootUrl], [checkRecording, standalone], [checkRecordingInterrupted, rootUrl],
+    for (const [check, url] of [[checkCounts, rootUrl], [checkCounts, standalone],
+        [checkRecording, rootUrl], [checkRecording, standalone], [checkRecordingInterrupted, rootUrl],
         [checkBlockedMic, rootUrl], [checkDictation, rootUrl],
         [checkPermission, rootUrl], [checkSmallScreens, rootUrl],
         [checkCounter, rootUrl], [checkFallback, rootUrl], [checkListening, rootUrl],

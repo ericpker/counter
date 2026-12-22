@@ -1,4 +1,4 @@
-import { SoundGate, spokenTotal } from './inputs.js';
+import { SoundGate } from './inputs.js';
 
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 const Audio = window.AudioContext || window.webkitAudioContext;
@@ -161,9 +161,7 @@ export class Microphone {
             if (this.closed) return;
             const last = event.results[event.results.length - 1];
             if (!last?.isFinal) return;
-            const value = spokenTotal(last[0].transcript);
-            if (value === null) this.finish('Try a count from one to ninety-nine.');
-            else this.finish('Heard ' + value + '.', value);
+            this.finish('', last[0].transcript);
         };
         recognition.onerror = event => {
             const denied = ['not-allowed', 'service-not-allowed'].includes(event.error);
