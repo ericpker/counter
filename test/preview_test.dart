@@ -45,6 +45,9 @@ void main() {
         case 'start':
           clip = call.arguments as int;
           return true;
+        case 'startStream':
+          clip = (call.arguments as Map)['id'] as int;
+          return true;
         case 'status':
           return true;
         case 'read':
@@ -130,6 +133,20 @@ void main() {
     await tap('Set to 27');
     await capture('confirmed');
     await tap('Undo');
+    await tap('Hands-free');
+    await capture('hands-free');
+    await tap('Start');
+    await event('ready', clip);
+    await tester.pump(const Duration(seconds: 34));
+    await event('segment', {'id': clip, 'text': 'ten'});
+    await event('segment', {'id': clip, 'text': 'add another ten'});
+    await event('partial', {'id': clip, 'text': 'add six'});
+    await capture('listening');
+    await tap('Stop');
+    await event('segment', {'id': clip, 'text': 'add six'});
+    await event('finished', clip);
+    await capture('stream-review');
+    await tap('Cancel');
     await tap('Ones');
     await tap('Tap');
     tester.view.physicalSize = const Size(780, 360);

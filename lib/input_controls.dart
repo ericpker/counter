@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'count_editor.dart';
+import 'hands_free_dialog.dart';
 import 'microphone.dart';
 import 'recording_dialog.dart';
 import 'speech_settings.dart';
@@ -113,6 +114,19 @@ class _InputControlsState extends State<InputControls> {
                         : Icons.edit_outlined,
                   ),
                   label: Text(mic.transcript == null ? 'Type' : 'Edit'),
+                ),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(enableFeedback: false),
+                  onPressed: () {
+                    mic.stop();
+                    showDialog<void>(
+                      context: context,
+                      barrierDismissible: false,
+                      builder: (_) => HandsFreeDialog(mic: mic),
+                    );
+                  },
+                  icon: const Icon(Icons.hearing, size: 18),
+                  label: const Text('Hands-free'),
                 ),
               ],
             ),

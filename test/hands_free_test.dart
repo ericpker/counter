@@ -1,0 +1,285 @@
+import 'dart:async';
+
+import 'package:counter/english.dart';
+import 'package:counter/main.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'recording_helpers.dart';
+
+void main() {
+  late List<MethodCall> calls;
+  late List<int> saved;
+  Completer<bool>? pending;
+  bool failFinish = false;
+  bool installed = true;
+
+  Future<void> open(WidgetTester tester, {bool hasModel = true}) async {
+    installed = hasModel;
+    pending = null;
+    failFinish = false;
+    saved = [];
+    calls = [];
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(keys, (call) async => call.arguments);
+    messenger.setMockMethodCallHandler(audio, (call) async {
+      calls.add(call);
+      switch (call.method) {
+        case 'status':
+          return installed;
+        case 'install':
+          return installed = true;
+        case 'start':
+          return true;
+        case 'startStream':
+          expect(installed, isTrue);
+          expect((call.arguments as Map)['vocabulary'], englishVocabulary);
+          return pending?.future ?? Future.value(true);
+        case 'finish':
+          if (failFinish) throw PlatformException(code: 'unavailable');
+          return null;
+        case 'discard':
+          return null;
+        default:
+          throw StateError('Unexpected audio method ${call.method}');
+      }
+    });
+    await tester.pumpWidget(
+      CounterApp(load: () async => 7, save: (n) async => saved.add(n)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    await tap(tester, 'Speech');
+    expect(calls, isEmpty);
+  }
+
+  int current() =>
+      (calls.lastWhere((c) => c.method == 'startStream').arguments as Map)['id']
+          as int;
+  Iterable<String> methods() => calls.map((c) => c.method);
+
+  Future<int> start(WidgetTester tester) async {
+    await tap(tester, 'Hands-free');
+    await tap(tester, 'Start');
+    final id = current();
+    await event(tester, audio, 'ready', id);
+    return id;
+  }
+
+  Future<void> hear(
+    WidgetTester tester,
+    int id,
+    String text, {
+    bool partial = false,
+  }) => event(tester, audio, partial ? 'partial' : 'segment', {
+    'id': id,
+    'text': text,
+  });
+
+  testWidgets('setup needs permission to download and a separate Start', (
+    tester,
+  ) async {
+    await open(tester, hasModel: false);
+    await tap(tester, 'Hands-free');
+    expect(methods(), ['status']);
+    expect(find.text('Start'), findsNothing);
+    await tap(tester, 'Download model');
+    expect(methods(), ['status', 'install']);
+    expect(find.text('Start').hitTestable(), findsOneWidget);
+    await tap(tester, 'Cancel');
+    expect(saved, isEmpty);
+  });
+
+  testWidgets(
+    'preview crosses pauses and Stop waits for the last phrase before one edit and Undo',
+    (tester) async {
+      await open(tester);
+      final id = await start(tester);
+      await hear(tester, id, 'add');
+      await tester.pump(const Duration(seconds: 100));
+      expect(find.textContaining('1:40'), findsOneWidget);
+      await hear(tester, id, 'ten');
+      expect(find.text('Preview 17'), findsOneWidget);
+      await hear(tester, id, 'add another six', partial: true);
+      expect(find.textContaining('another six'), findsOneWidget);
+      await hear(tester, id, 'add another ten', partial: true);
+      expect(find.textContaining('another six'), findsNothing);
+      expect(find.text('Preview 17'), findsOneWidget);
+      await hear(tester, id, 'add another ten');
+      expect(find.text('Preview 27'), findsOneWidget);
+      await event(tester, keys, 'adjust', 1);
+      await tap(tester, 'Stop');
+      expect(calls.last.arguments, id);
+      expect(methods(), ['status', 'startStream', 'finish']);
+      expect(find.byType(TextField), findsNothing);
+      await hear(tester, id, 'add six');
+      await event(tester, audio, 'finished', id);
+      expect(find.text('7 + 10 + 10 + 6 = 33'), findsOneWidget);
+      expect(saved, isEmpty);
+      await tester.enterText(
+        find.byType(TextField),
+        'add ten add another ten add seven',
+      );
+      await tester.pumpAndSettle();
+      await hear(tester, id, 'add six');
+      await event(tester, audio, 'finished', id);
+      expect(find.textContaining('add another ten add six'), findsOneWidget);
+      await tap(tester, 'Set to 34');
+      expect(saved, [34]);
+      await tap(tester, 'Undo');
+      expect(saved, [34, 7]);
+    },
+  );
+
+  testWidgets(
+    'cancel pending start, reject stale results across Record and a new session',
+    (tester) async {
+      await open(tester);
+      pending = Completer<bool>();
+      await tap(tester, 'Hands-free');
+      await tap(tester, 'Start');
+      final id = current();
+      await tap(tester, 'Cancel');
+      expect(calls.last.method, 'discard');
+      expect(calls.last.arguments, id);
+      await tap(tester, 'Record');
+      final clip = calls.last.arguments as int;
+      expect(clip, isNot(id));
+      pending!.complete(false);
+      pending = null;
+      await event(tester, audio, 'ready', id);
+      expect(find.textContaining('Waiting for microphone'), findsOneWidget);
+      await tap(tester, 'Cancel');
+      final next = await start(tester);
+      expect(next, isNot(id));
+      expect(next, isNot(clip));
+      await hear(tester, id, 'add ten');
+      await event(tester, audio, 'end', {'id': clip, 'reason': 'interrupted'});
+      await hear(tester, next, 'add six');
+      expect(find.text('Preview 13'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(calls.last.method, 'discard');
+      expect(calls.last.arguments, next);
+      expect(saved, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'fifteen minutes triggers one final flush and preserves step warnings across segments',
+    (tester) async {
+      await open(tester);
+      await tap(tester, 'Tens');
+      final id = await start(tester);
+      await hear(tester, id, 'ten twenty');
+      await hear(tester, id, 'forty');
+      expect(find.textContaining('expected 30'), findsOneWidget);
+      await tester.pump(const Duration(minutes: 15));
+      await tester.pumpAndSettle();
+      expect(methods().where((m) => m == 'finish'), hasLength(1));
+      await event(tester, audio, 'finished', id);
+      expect(saved, isEmpty);
+      await tap(tester, 'Use 30');
+      expect(saved, [30]);
+    },
+  );
+
+  testWidgets(
+    'an interruption keeps only completed words and never restarts the mic',
+    (tester) async {
+      await open(tester);
+      final id = await start(tester);
+      await hear(tester, id, 'add ten');
+      await hear(tester, id, 'add two', partial: true);
+      await event(tester, audio, 'end', {'id': id, 'reason': 'interrupted'});
+      expect(find.textContaining('incomplete'), findsOneWidget);
+      await hear(tester, id, 'add two');
+      expect(find.textContaining('add two'), findsNothing);
+      expect(find.text('Set to 17'), findsOneWidget);
+      await tap(tester, 'Cancel');
+      expect(methods().where((m) => m == 'startStream'), hasLength(1));
+      expect(saved, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'failed flush leaves uncertain text editable with Stop and Cancel reachable on small screens',
+    (tester) async {
+      await open(tester);
+      final id = await start(tester);
+      await hear(tester, id, 'add six no wait seven');
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final size in [const Size(320, 520), const Size(568, 320)]) {
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        expect(find.text('Stop').hitTestable(), findsOneWidget);
+        expect(find.text('Cancel').hitTestable(), findsOneWidget);
+      }
+      failFinish = true;
+      await tap(tester, 'Stop');
+      expect(find.textContaining('incomplete'), findsOneWidget);
+      expect(find.textContaining('Set to '), findsNothing);
+      await tester.enterText(find.byType(TextField), 'add seven');
+      await tester.pumpAndSettle();
+      await tap(tester, 'Set to 14');
+      expect(saved, [14]);
+    },
+  );
+
+  testWidgets(
+    'denial or missing model never opens the Android speech service',
+    (tester) async {
+      await open(tester);
+      final live = <MethodCall>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('counter/microphone'),
+        (call) async {
+          live.add(call);
+          return true;
+        },
+      );
+      await tap(tester, 'Hands-free');
+      await tap(tester, 'Start');
+      await event(tester, audio, 'end', {'id': current(), 'reason': 'denied'});
+      expect(find.textContaining('Allow microphone'), findsOneWidget);
+      await tap(tester, 'Start');
+      installed = false;
+      await event(tester, audio, 'end', {'id': current(), 'reason': 'missing'});
+      expect(find.text('Download model'), findsOneWidget);
+      expect(methods(), isNot(contains('install')));
+      expect(live, isEmpty);
+      await tap(tester, 'Cancel');
+      expect(saved, isEmpty);
+    },
+  );
+
+  testWidgets('stalled startup and final flush release their sessions', (
+    tester,
+  ) async {
+    await open(tester);
+    await tap(tester, 'Hands-free');
+    await tap(tester, 'Start');
+    final stalled = current();
+    await tester.pump(const Duration(seconds: 46));
+    expect(calls.last.method, 'discard');
+    expect(calls.last.arguments, stalled);
+    await tap(tester, 'Start');
+    final next = current();
+    await event(tester, audio, 'ready', next);
+    await hear(tester, next, 'one two');
+    await tap(tester, 'Stop');
+    await tester.pump(const Duration(seconds: 16));
+    expect(calls.last.method, 'discard');
+    expect(calls.last.arguments, next);
+    await event(tester, audio, 'finished', next);
+    expect(find.textContaining('incomplete'), findsOneWidget);
+    await tap(tester, 'Set to 2');
+    expect(saved, [2]);
+  });
+}
