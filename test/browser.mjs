@@ -238,6 +238,58 @@ async function checkPermission(page, url) {
     assert.equal(await page.textContent('#total'), '1');
 }
 
+async function checkBlockedMic(page, url) {
+    await page.addInitScript(installTestInputs);
+    await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (Android 16; Mobile) Firefox/150.0' });
+        window.permission = 'denied';
+        Object.defineProperty(navigator, 'permissions', { value: {
+            async query({ name }) {
+                if (name !== 'microphone' || window.permission === 'unsupported') throw new TypeError();
+                if (window.permission === 'pending') {
+                    await new Promise(resolve => { window.reply = resolve; });
+                    return { state: 'denied' };
+                }
+                return { state: window.permission };
+            },
+        } });
+    });
+    await page.goto(url);
+    const sounds = () => page.tap('[data-mode=sounds]');
+    const tap = () => page.tap('[data-mode=tap]');
+    const help = /Android.*Apps.*Firefox.*Permissions.*Microphone.*site/i;
+    await sounds();
+    assert.match(await page.textContent('#status'), help);
+    assert.equal(await page.evaluate(() => window.calls), 0);
+    await page.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { value: true, writable: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.permission = 'prompt';
+        document.hidden = false;
+        document.dispatchEvent(new Event('visibilitychange'));
+    });
+    assert.equal(await page.textContent('#status'), '');
+    assert.equal(await page.evaluate(() => window.calls), 0);
+    await tap();
+    await page.evaluate(() => { window.permission = 'unsupported'; window.fakeGet = 'deny'; });
+    await sounds();
+    assert.equal(await page.textContent('#status'), '');
+    await page.tap('#listen');
+    await page.waitForFunction(() => document.querySelector('#status').textContent.includes('blocked'));
+    assert.match(await page.textContent('#status'), help);
+    await tap();
+    await page.evaluate(() => { window.permission = 'pending'; window.fakeGet = 'ready'; });
+    await sounds();
+    await page.tap('#listen');
+    await page.waitForSelector('#level:visible');
+    await page.evaluate(() => window.reply());
+    assert.match(await page.textContent('#status'), /Listening/);
+    assert.equal(await page.evaluate(() => window.calls), 2);
+    await page.tap('#listen');
+    await page.evaluate(() => window.testAudio.close());
+    assert.equal(await page.textContent('#status'), '');
+}
+
 async function checkSmallScreens(page, url) {
     await page.addInitScript(installTestInputs);
     const inView = async selector => {
@@ -256,6 +308,16 @@ async function checkSmallScreens(page, url) {
         await inView('#undo');
         await inView('#listen');
         await page.click('#undo');
+        await page.click('#keyboard');
+        await inView('#phrase');
+        await page.fill('#phrase', 't');
+        await inView('#phrase');
+        await inView('#apply');
+        await page.fill('#phrase', 'twenty one');
+        await inView('#apply');
+        await page.click('#apply');
+        await inView('#undo');
+        await page.click('#undo');
         await page.click('[data-mode=sounds]');
         await page.evaluate(() => { window.fakeGet = 'delay'; });
         await page.click('#listen');
@@ -273,20 +335,104 @@ async function checkSmallScreens(page, url) {
     }
 }
 
-async function checkFallback(page, url) {
+async function checkDictation(page, url) {
     await page.addInitScript(() => {
         Object.defineProperty(window, 'SpeechRecognition', { value: undefined });
         Object.defineProperty(window, 'webkitSpeechRecognition', { value: undefined });
+        window.calls = 0;
+        Object.defineProperty(navigator, 'mediaDevices', { value: {
+            async getUserMedia() { window.calls++; throw new DOMException('denied', 'NotAllowedError'); },
+        } });
+    });
+    await page.goto(url);
+    const field = page.getByRole('textbox', { name: 'Spoken count' });
+    const total = async n => assert.equal(await page.textContent('#total'), String(n));
+    await page.tap('#add');
+    await page.tap('[data-mode=speech]');
+    assert.ok(await page.isHidden('#listen'));
+    assert.ok(await field.isVisible(), 'Offer keyboard dictation without browser speech recognition');
+    assert.match(await page.textContent('#guide'), /keyboard.*mic/i);
+    assert.ok(await page.isDisabled('#apply'));
+    await field.fill('twenty');
+    await field.press('Space');
+    await page.keyboard.type('one');
+    await total(1);
+    assert.equal(await page.textContent('#apply'), 'Set to 21');
+    await preview(page, 'dictation');
+    await page.tap('#apply');
+    await total(21);
+    assert.equal(await field.inputValue(), '');
+    assert.ok(await page.isDisabled('#apply'));
+    await page.tap('#undo');
+    await total(1);
+    await field.evaluate(input => {
+        input.value = 'nine';
+        input.dispatchEvent(new InputEvent('input', { isComposing: true }));
+    });
+    assert.ok(await page.isDisabled('#apply'));
+    await field.dispatchEvent('compositionend');
+    assert.equal(await page.textContent('#apply'), 'Set to 9');
+    await total(1);
+    for (const invalid of ['zero', 'one hundred', 'minus two', '3.5']) {
+        await field.fill(invalid);
+        assert.ok(await page.isDisabled('#apply'));
+        await field.press('Enter');
+        await total(1);
+    }
+    await field.fill('One, two, three, four.');
+    await field.press('Enter');
+    await total(4);
+    assert.ok(await page.isVisible('#undo:focus'));
+    await field.fill('ninety nine');
+    await page.tap('#subtract');
+    assert.equal(await field.inputValue(), '');
+    assert.ok(await page.isHidden('#undo'));
+    await total(3);
+    await field.fill('7');
+    await page.tap('[data-mode=tap]');
+    await page.tap('[data-mode=speech]');
+    assert.equal(await field.inputValue(), '');
+    await field.fill('eight');
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    assert.equal(await field.inputValue(), '');
+    assert.equal(await page.evaluate(() => window.calls), 0);
+    await page.reload();
+    await total(3);
+}
+
+async function checkFallback(page, url) {
+    await page.addInitScript(installTestInputs);
+    await page.addInitScript(() => {
         Object.defineProperty(window, 'localStorage', { get() { throw Error('test'); } });
     });
     await page.goto(url);
     await page.click('[data-mode=speech]');
-    assert.ok(await page.isHidden('#listen'));
-    assert.match(await page.textContent('#guide'), /no speech recognition/);
-    assert.match(await page.textContent('#guide'), /Android app/);
     assert.ok(await page.isVisible('#storage'));
+    await page.tap('#listen');
+    await page.evaluate(() => window.requests[0].onerror({ error: 'not-allowed' }));
+    await page.tap('#keyboard');
+    await page.fill('#phrase', '21');
+    await page.tap('#apply');
+    await page.evaluate(() => window.requests[0].send('eight'));
+    assert.equal(await page.textContent('#total'), '21');
+    await page.tap('#keyboard');
+    assert.ok(await page.isVisible('#listen'));
+    assert.ok(await page.isHidden('#phrase'));
+    assert.equal(await page.evaluate(() => window.requests.length), 1);
+    await page.tap('#undo');
     await page.tap('#add');
     assert.equal(await page.textContent('#total'), '1');
+    await page.tap('#listen');
+    await page.tap('#keyboard');
+    await page.evaluate(() => window.requests[1].send('six'));
+    assert.ok(await page.evaluate(() => window.requests[1].aborted));
+    assert.equal(await page.textContent('#total'), '1');
+    await page.fill('#phrase', 'two');
+    await page.tap('#reset');
+    await page.tap('dialog [value=reset]');
+    await page.waitForSelector('#subtract:disabled');
+    assert.equal(await page.inputValue('#phrase'), '');
+    assert.ok(await page.isDisabled('#apply'));
 }
 
 let browser;
@@ -297,9 +443,10 @@ try {
     const standalone = pathToFileURL(resolve('build/Counter.html')).href;
     browser = process.argv.includes('--firefox') ? await firefox.launch()
         : await chromium.launch({ channel: 'chrome', chromiumSandbox: true });
-    for (const [check, url] of [[checkPermission, rootUrl], [checkSmallScreens, rootUrl],
+    for (const [check, url] of [[checkBlockedMic, rootUrl], [checkDictation, rootUrl],
+        [checkPermission, rootUrl], [checkSmallScreens, rootUrl],
         [checkCounter, rootUrl], [checkFallback, rootUrl], [checkListening, rootUrl],
-        [checkPermission, standalone], [checkCounter, standalone], [checkListening, standalone]]) {
+        [checkDictation, standalone], [checkPermission, standalone], [checkCounter, standalone], [checkListening, standalone]]) {
         const page = await browser.newPage({ viewport: mobile, hasTouch: true, reducedMotion: 'reduce' });
         page.setDefaultTimeout(7000);
         const errors = [];

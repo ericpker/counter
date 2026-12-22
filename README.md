@@ -8,28 +8,37 @@ One tally with a large **+** button, **Subtract one** and a confirmed reset. The
 | --- | --- | --- |
 | Tap | Add or correct a count | Tap, click or activate the focused button with a keyboard |
 | Sounds | Count separate bursts through the microphone | Same behavior in browsers with Web Audio and microphone access |
-| Speech | Set the total from one spoken count | Same behavior where the browser offers speech recognition |
+| Speech | Set the total from one spoken count | Dictate or type with your keyboard, or use browser speech recognition where available |
 | Volume buttons | Optional Up to add and Down to subtract | Left to the operating system |
 
 ## Count by ear
 
-Choose **Sounds** or **Speech**, then press **Start listening**. Choosing the mode alone never requests microphone access. Tap **Stop** to cancel. Changing modes, leaving the screen or opening Reset ends capture. Listening never starts automatically on return.
+For direct microphone input, choose **Sounds** or **Speech** and press **Start listening**. Choosing the mode alone never requests microphone access. Tap **Stop** to cancel. Changing modes, leaving the screen or opening Reset ends capture. Listening never starts automatically on return.
 
 - **Sounds** adds one for each distinct burst. Try four taps with a short pause between them. A steady tone counts once. Noise, echoes and connected syllables can affect the result. Audio levels are processed on the device. Counter keeps no recording.
 - **Speech** listens for one phrase in English, then stops. Say “one two three four” to set the total to 4, or “twenty one” to set it to 21. **Undo** restores the previous total. A manual change cancels pending speech. Names, commands, zero and unrecognized phrases leave the count alone. The trial supports 1–99. Recognition can join digits, so check the result.
 - The device or browser may send speech audio to its recognition service. Android requests offline recognition when possible. Counter saves only the total. For local audio processing, choose **Sounds**.
 
+### Keyboard dictation
+
+In Firefox for Android, choose **Speech** and tap the text field. In browsers with [built-in recognition](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition), choose **Speech → Use keyboard** to reach the same field.
+
+1. Tap the microphone on your [phone keyboard](https://support.google.com/gboard/answer/2781851?hl=en) and say “twenty one”, or type `21`.
+2. Check the preview and tap **Set to 21** or press Enter. A sequence such as “one two three four” previews **Set to 4**. Edit an incorrect result before confirming or use **Undo** afterward.
+
+The keyboard handles its own microphone access and may use an online service. Counter receives text and saves only the total. Typing works without any microphone permission. Switching modes, changing the tally or leaving the page clears unconfirmed text.
+
 ### Microphone help
 
 On [the live site](https://ericpker.github.io/counter/), choose **Sounds → Start listening**. If there is no prompt, check for **Listening** and a moving sound meter first. The browser may already have permission.
 
-If Firefox reports a blocked microphone, reload the page and try **Sounds → Start listening** again. A reload can clear a temporary block. If there is still no prompt on Android, check both permissions.
+If the mic is blocked and no prompt appears on Android, check the browser app first. Counter can [check for a reported block](https://developer.mozilla.org/en-US/docs/Web/API/Permissions/query) in some browsers. The website cannot tell which setting caused it.
 
-1. In Firefox, open **Settings → Site settings** (called **Site permissions** in some versions). Choose **Microphone → Ask to allow**. Under **Exceptions**, check `ericpker.github.io` and remove any microphone block.
-2. In [Android settings](https://support.mozilla.org/en-US/kb/how-manage-your-camera-and-microphone-permissions), open **Apps → Firefox → Permissions → Microphone** and allow access while using the app. Check the phone’s **Microphone access** switch too.
-3. Return to Counter, reload and try **Sounds → Start listening**. Allow the site when prompted. Keep the site's stored data intact to preserve your count.
+1. In [Android Settings](https://support.mozilla.org/en-US/kb/how-manage-your-camera-and-microphone-permissions), open **Apps → Firefox → Permissions → Microphone** and allow access while using the app. For another browser, select its app instead. Check the phone’s **Microphone access** switch too.
+2. Return to Counter, press **Start listening** and allow the site when prompted. A normal reload can clear a temporary block.
+3. If still blocked in Firefox, open **Settings → Site settings** (called **Site permissions** in some versions). Choose **Microphone → Ask to allow**. Under **Exceptions**, check `ericpker.github.io` and remove any microphone block. Retry without clearing site data so you keep your count.
 
-**Speech** needs a separate [browser speech recognition feature](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition#browser_compatibility). Firefox for Android lacks it, so Speech cannot start there even with microphone access. Use the [Android app](#android) or a supported browser for spoken numbers. **Sounds** counts separate noises without interpreting words. **Tap** always works without a microphone.
+Microphone access lets **Sounds** count separate noises. For spoken numbers in Firefox for Android, use [keyboard dictation](#keyboard-dictation) or the [Android app](#android).
 
 ## Android
 
@@ -83,4 +92,5 @@ For Firefox, install it with `node node_modules/playwright/cli.js install firefo
 1. Start at zero. Tap twice. In the app, enable **Volume buttons**. Hold Up, release, press Up twice, then Down once. Expect 4 and unchanged audio volume. Repeat at minimum and maximum volume.
 2. Switch away, use the keys for audio and return. Expect the tally and an off switch. Reopen, cancel Reset, then confirm it. Subtract should stop at zero.
 3. In each client, start **Sounds** and make four separated taps. Try a continuous sound. Stop and verify the microphone indicator clears. Try denial, retry and switching away while listening.
-4. In the app or a supported browser, try **Speech** with “one two three four”, check for 4 and tap Undo. Confirm you can cancel before a result, adjust manually and see Stop in portrait and landscape. In Firefox for Android, check the unsupported message and switch back to Sounds.
+4. In the app or a supported browser, try **Speech** with “one two three four”, check for 4 and tap Undo. Confirm you can cancel before a result, adjust manually and see Stop in portrait and landscape.
+5. In Firefox for Android, try [keyboard dictation](#keyboard-dictation). The tally should stay unchanged until you confirm. Verify **Undo**, then switch to **Sounds**.

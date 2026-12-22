@@ -3,6 +3,18 @@ import { SoundGate, spokenTotal } from './inputs.js';
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 const Audio = window.AudioContext || window.webkitAudioContext;
 
+// The user agent only changes the directions. Access still depends on the actual request.
+function micHelp() {
+    if (/Android/i.test(navigator.userAgent)) {
+        const app = /Firefox\//i.test(navigator.userAgent) ? 'Firefox' : 'your browser';
+        return 'No prompt? In Android Settings → Apps → ' + app +
+            ' → Permissions, allow Microphone. Retry and allow this site.';
+    }
+    return 'Allow your browser to use the mic in device settings, then allow this site and retry.';
+}
+
+export const micBlocked = 'Mic blocked. ' + micHelp();
+
 export function unavailable(mode) {
     if (!window.isSecureContext) return 'Microphone use requires HTTPS or localhost.';
     if (mode === 'sounds' && !navigator.mediaDevices?.getUserMedia) {
@@ -12,7 +24,7 @@ export function unavailable(mode) {
         return 'This browser cannot process sound levels. Try Tap or the Android app.';
     }
     if (mode === 'speech' && !Recognition) {
-        return 'This browser has no speech recognition. Use the Android app for spoken numbers like “twenty one”, or try Sounds here.';
+        return 'Browser speech recognition is unavailable.';
     }
     return '';
 }
@@ -30,7 +42,7 @@ export class Microphone {
             if (mode === 'speech') this.speech();
             else await this.sounds();
         } catch {
-            this.finish(mode === 'speech' ? 'Could not start speech recognition. Try Sounds or Tap.'
+            this.finish(mode === 'speech' ? 'Could not start speech recognition. Try the keyboard.'
                 : 'Could not start audio. Reload the page and try again.');
         }
     }
@@ -58,7 +70,7 @@ export class Microphone {
             stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         } catch (error) {
             if (error.name === 'NotAllowedError' || error.name === 'SecurityError') {
-                this.finish('Mic blocked. Check site permissions and your browser’s mic access in device settings.');
+                this.finish(micBlocked);
             } else if (error.name === 'NotFoundError') {
                 this.finish('No microphone found. Connect one and try again.');
             } else {
@@ -82,7 +94,7 @@ export class Microphone {
     async sounds() {
         const context = this.context = new Audio();
         // Start both from the button press. Audio startup can wait on mic permission.
-        this.timer = setTimeout(() => this.finish('No response. Check this site’s microphone permission.'), 30000);
+        this.timer = setTimeout(() => this.finish('No response. ' + micHelp()), 30000);
         await Promise.all([this.requestMicrophone(), context.resume()]);
         if (this.closed) return;
         await context.audioWorklet.addModule(new URL('meter.js', import.meta.url));

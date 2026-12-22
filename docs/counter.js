@@ -1,4 +1,5 @@
-import { Microphone, unavailable } from './microphone.js';
+import { spokenTotal } from './inputs.js';
+import { Microphone, micBlocked, unavailable } from './microphone.js';
 
 const byId = id => document.getElementById(id);
 const add = byId('add');
@@ -9,6 +10,10 @@ const dialog = document.querySelector('dialog');
 const methods = document.querySelectorAll('[data-mode]');
 const mic = byId('mic');
 const listen = byId('listen');
+const keyboard = byId('keyboard');
+const dictate = byId('dictate');
+const phrase = byId('phrase');
+const apply = byId('apply');
 const status = byId('status');
 const undo = byId('undo');
 const level = byId('level');
@@ -16,6 +21,7 @@ const storage = byId('storage');
 const key = 'counter.total.v1';
 let mode = 'tap';
 let session = null;
+let permissionCheck = null;
 let previous = null;
 let count = 0;
 let canSave = true;
@@ -46,6 +52,7 @@ function load() {
 function change(n) {
     if (!Number.isSafeInteger(n) || n < 0 || dialog.open) return;
     if (mode === 'speech' && session) stop();
+    if (!dictate.hidden) clearDraft();
     if (previous !== null) {
         previous = null;
         status.textContent = '';
@@ -63,7 +70,24 @@ function change(n) {
     }
 }
 
+function applySpeech(number) {
+    if (number === count) return;
+    const before = count;
+    change(number);
+    previous = before;
+    undo.hidden = false;
+}
+
+function clearDraft() {
+    phrase.value = '';
+    phrase.removeAttribute('aria-invalid');
+    apply.disabled = true;
+    apply.textContent = 'Set total';
+    status.textContent = '';
+}
+
 function stop(message = '') {
+    permissionCheck = null;
     session?.stop();
     session = null;
     listen.removeAttribute('data-active');
@@ -73,25 +97,61 @@ function stop(message = '') {
     status.textContent = message;
 }
 
+async function checkPermission() {
+    // This hint never requests access or delays a press of Start.
+    try {
+        const check = navigator.permissions?.query({ name: 'microphone' });
+        permissionCheck = check;
+        const permission = await check;
+        if (check !== permissionCheck || !permission) return;
+        if (permission.state === 'denied') {
+            status.textContent = micBlocked;
+            mic.scrollIntoView({ block: 'nearest' });
+        } else if (status.textContent === micBlocked) {
+            status.textContent = '';
+        }
+    } catch {
+        // Some browsers support recording but cannot query the microphone permission.
+    }
+}
+
+function showControls(useKeyboard = false) {
+    const reason = unavailable(mode);
+    const typing = mode === 'speech' && (useKeyboard || Boolean(reason));
+    keyboard.hidden = mode !== 'speech' || Boolean(reason);
+    keyboard.textContent = typing ? 'Use browser mic' : 'Use keyboard';
+    dictate.hidden = !typing;
+    listen.hidden = typing || Boolean(reason);
+    const guide = byId('guide');
+    if (typing) {
+        guide.textContent = 'Tap the field to type or use your keyboard’s mic. Check the last number (1–99) before setting it.';
+    } else if (reason) {
+        guide.textContent = reason;
+    } else if (mode === 'sounds') {
+        guide.textContent = 'Press Start listening to count distinct sounds. Audio stays on your device.';
+        checkPermission();
+    } else {
+        guide.textContent = 'Say “twenty one” for 21. The last English number (1–99) sets the total. Your browser may send audio to a speech service.';
+    }
+    mic.scrollIntoView({ block: 'nearest' });
+}
+
 function choose(next) {
     if (mode === next) return;
     stop();
+    clearDraft();
     previous = null;
     undo.hidden = true;
     mode = next;
     for (const button of methods) button.setAttribute('aria-pressed', button.dataset.mode === mode);
     mic.hidden = mode === 'tap';
-    if (mode === 'tap') return;
-    const reason = unavailable(mode);
-    byId('guide').textContent = reason || (mode === 'sounds'
-        ? 'Press Start listening to count distinct sounds. Audio stays on your device.'
-        : 'Say “twenty one” for 21. The last English number (1–99) sets the total. Your browser may send audio to a speech service.');
-    listen.hidden = Boolean(reason);
-    mic.scrollIntoView({ block: 'nearest' });
+    if (mic.hidden) dictate.hidden = true;
+    else showControls();
 }
 
 function start() {
-    if (document.hidden || dialog.open || mode === 'tap' || unavailable(mode)) return;
+    if (document.hidden || dialog.open || mic.hidden || listen.hidden) return;
+    permissionCheck = null;
     previous = null;
     undo.hidden = true;
     status.textContent = mode === 'sounds' ? 'Waiting for microphone…' : 'Starting…';
@@ -109,12 +169,7 @@ function start() {
         level: value => { level.value = value; },
         end(message, number) {
             stop(message);
-            if (number !== undefined && number !== count) {
-                const before = count;
-                change(number);
-                previous = before;
-                undo.hidden = false;
-            }
+            if (number !== undefined) applySpeech(number);
             // A multi-line error can push the retry button below a short screen.
             mic.scrollIntoView({ block: 'nearest' });
         },
@@ -139,9 +194,47 @@ dialog.addEventListener('close', () => {
 });
 for (const button of methods) button.addEventListener('click', () => choose(button.dataset.mode));
 listen.addEventListener('click', () => session ? stop() : start());
+keyboard.addEventListener('click', () => {
+    stop();
+    clearDraft();
+    showControls(dictate.hidden);
+    if (!dictate.hidden) phrase.focus();
+});
+function previewCount(event) {
+    if (dictate.hidden || document.hidden) {
+        phrase.value = '';
+        return;
+    }
+    if (event.isComposing) {
+        apply.disabled = true;
+        apply.textContent = 'Set total';
+        return;
+    }
+    const number = spokenTotal(phrase.value);
+    const invalid = number === null && phrase.value.trim() !== '';
+    phrase.setAttribute('aria-invalid', String(invalid));
+    apply.disabled = number === null;
+    apply.textContent = number === null ? 'Set total' : 'Set to ' + number;
+    status.textContent = invalid ? 'Try 1–99.' : '';
+}
+phrase.addEventListener('input', previewCount);
+phrase.addEventListener('compositionend', previewCount);
+dictate.addEventListener('submit', event => {
+    event.preventDefault();
+    if (document.hidden || dialog.open || mic.hidden || dictate.hidden || apply.disabled) return;
+    const number = spokenTotal(phrase.value);
+    if (number === null) return;
+    if (number === count) clearDraft();
+    else applySpeech(number);
+    status.textContent = 'Set to ' + number + '.';
+    if (undo.hidden) phrase.blur();
+    else undo.focus({ preventScroll: true });
+    mic.scrollIntoView({ block: 'nearest' });
+});
 undo.addEventListener('click', () => {
     if (previous !== null) change(previous);
-    listen.focus();
+    if (dictate.hidden) listen.focus();
+    else phrase.focus();
 });
 document.addEventListener('keydown', event => {
     if (event.key !== ' ' && event.key !== 'Enter') return;
@@ -152,7 +245,12 @@ document.addEventListener('keydown', event => {
     }
 });
 function leave() {
+    permissionCheck = null;
+    if (!dictate.hidden) clearDraft();
     if (session) stop('Listening stopped.');
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) leave();
+    else if (mode === 'sounds' && !listen.hidden && !session) checkPermission();
+});
 window.addEventListener('pagehide', leave);

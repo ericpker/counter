@@ -54,10 +54,16 @@
           <div class="feedback">
             <p id="status" role="status"></p>
             <button id="undo" hidden>Undo</button>
+            <button id="keyboard" hidden>Use keyboard</button>
             <meter id="level" aria-label="Sound level" min="0" max="1" value="0" hidden></meter>
           </div>
         </div>
         <button id="listen" class="strong" aria-describedby="guide">Start listening</button>
+        <form id="dictate" hidden>
+          <input id="phrase" type="text" aria-label="Spoken count" aria-describedby="guide status"
+                 placeholder="e.g. twenty one" autocomplete="off" spellcheck="false" enterkeyhint="done">
+          <button id="apply" type="submit" class="strong" disabled>Set total</button>
+        </form>
       </div>
     </section>
   </main>

@@ -8,7 +8,8 @@
 - [x] Provide opt-in sound bursts and short English speech sessions on both clients. Check common examples with the same test inputs.
 - [x] Provide a static site, a standalone HTML build, and an Android debug build workflow.
 - [x] Verify the hosted Chrome checks, Gradle tests, APK download and HTTPS deployment.
-- [ ] Open the [live site](https://ericpker.github.io/counter/) in Firefox on Android. Retest **Sounds → Start listening** after the [microphone checks](README.md#microphone-help). Check denial, retry, an active meter and Stop. Confirm Speech explains when recognition is unavailable.
+- [x] Offer [keyboard dictation](README.md#keyboard-dictation) with a number preview, explicit confirmation and Undo. Show it by default when the browser lacks speech recognition. Explain Android app permissions before site permissions on a mic block.
+- [ ] Open the [live site](https://ericpker.github.io/counter/) in Firefox on Android. Try **Speech** with the keyboard mic, confirm 21 and undo. Retest **Sounds → Start listening** after the [microphone checks](README.md#microphone-help). Check denial, retry, an active meter and Stop.
 - [ ] Run the [phone checks](README.md#phone-checks). Compare a 20-item tally by touch, by volume key and by distinct sounds. Note missed inputs, accidental doubles and speech transcription errors.
 
 ## After testing
