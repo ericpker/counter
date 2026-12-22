@@ -16,7 +16,7 @@ Choose **Ones** or **Tens** alongside the subtract button. Tap **+** or **+10** 
 For spoken counts, choose **[Speech → Hands-free](#hands-free)**. Use **[Record](#record-or-open-audio)** when you want to play back the audio. Choosing Speech or Sounds alone never turns on the microphone. Listening never restarts automatically.
 
 - **Sounds → Start listening** counts separate bursts. Try four taps with a pause between them. Expect 4 in Ones or 40 in Tens. A steady tone counts once. Noise, echoes and connected syllables can affect the result. Sound levels stay on the device and this mode keeps no recording.
-- **Speech** uses US English and accepts totals from 1 to 999,999. Say the actual numbers. Tens checks for jumps of ten. **Undo** restores the previous total.
+- **Speech** uses US English and accepts totals from 1 to 999,999. Say the actual numbers. Tens checks for jumps of ten. **Undo** reverses a change to the total. Confirming the same value adds no undo step.
 - **Quick phrase** explicitly starts the browser or [Android speech service](https://developer.android.com/reference/android/speech/SpeechRecognizer). It may send audio online, even though Counter requests offline recognition on Android. A clear ordinary count in Ones applies immediately. Additions, warnings and counts in Tens wait for a choice. Stop cancels a short phrase.
 
 ### Hands-free
@@ -159,12 +159,12 @@ Counter currently recognizes US English. A recognizer produces text. A language 
 
 ## Phone checks
 
-Start with [Hands-free](#hands-free) on the phone. Check the preview through long pauses, Stop twice quickly, correct the last word and undo. Switch apps during a second attempt. Verify the microphone releases, the count stays put and listening does not resume. Repeat in Firefox on Android.
+Start at 20 and try [Hands-free](#hands-free) on the phone. Check the preview through long pauses, Stop twice quickly, correct the last word and undo. Switch apps during a second attempt. Verify the microphone releases, the count stays put and listening does not resume. Repeat in Firefox on Android.
 
 1. Start at zero. Tap twice. In the app, enable **Volume buttons**. Hold Up, release, press Up twice, then Down once. Expect 4 and unchanged audio volume. Repeat at minimum and maximum volume.
 2. Switch away, use the keys for audio and return. Expect the tally and an off switch. Reopen, cancel Reset, then confirm it. Subtract should stop at zero.
 3. In each client, start **Sounds** and make four separated taps. Try a continuous sound. Stop and verify the microphone indicator clears. Try denial, retry and switching away while listening.
-4. In the app or a supported browser, try **Speech → Quick phrase** with “one two three four”, check for 4 and tap Undo. Confirm you can cancel before a result, adjust manually and see Stop in portrait and landscape.
+4. In the app or a supported browser, reset to zero in **Ones**. Try **Speech → Quick phrase** with “one two three four”, check for 4 and tap Undo. Confirm you can cancel before a result, adjust manually and see Stop in portrait and landscape.
 5. In Firefox for Android, try [keyboard dictation](#keyboard-dictation). The tally should stay unchanged until you confirm. Verify **Undo**, then switch to **Sounds**.
 6. Select **Tens** in each client. Check two taps, a subtraction and two sound bursts. In the app repeat with volume keys. Try “ten twenty forty” and check the choice between 40 and 30.
 7. Try [Speech → Record](#record-or-open-audio) in both clients. Pause for ten seconds between “ten”, “add another ten” and “add six”. Replay, check the proposal of 26 and edit “six” to “seven”. Set 27 and undo. Try “add six no wait seven” and check the words before deciding. On the web, save and reopen a clip. Interrupt a recording and verify mic release.
