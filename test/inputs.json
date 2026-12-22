@@ -66,6 +66,23 @@
     "1/2": null,
     "thirteen cats four": null
   },
+  "parserExamples": [
+    {"text":" Twenty-ONE, twenty two! ", "values":[21,22]},
+    {"text":"ninety-nine one hundred one hundred and one", "values":[99,100,101]},
+    {"text":"98, 99,100", "values":[98,99,100]},
+    {"text":"1,234", "values":[1234]},
+    {"text":"99,100…", "values":[99100], "split":{"last":100,"source":"99,100","digits":false}},
+    {"text":"1234", "values":[1234], "split":{"last":4,"source":"1234","digits":true}},
+    {"text":"twenty eight twenty nine twenty twenty one", "values":[28,29,20,21]}
+  ],
+  "testNotation": {
+    "２８・２９…":[28,29],
+    "２０・２１":[20,21],
+    "３２":[32],
+    "empty":[],
+    "too low":[0,1],
+    "too high":[999999,1000000]
+  },
   "review": [
     {"text":"28, 29, 20, 21", "last":21, "alternative":31, "notice":"After 29, expected 30 but got 20"},
     {"text":"28, 29, 20, 21...", "last":21, "alternative":31, "notice":"After 29, expected 30 but got 20"},

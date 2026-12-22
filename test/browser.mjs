@@ -11,7 +11,7 @@ const root = await realpath('docs');
 const types = { html: 'text/html', svg: 'image/svg+xml', css: 'text/css', js: 'text/javascript' };
 const files = new Map();
 for (const name of ['index.html', 'icon.svg', 'counter.css', 'counter.js', 'inputs.js', 'microphone.js',
-    'recognition.js', 'models.js', 'clips.js', 'meter.js']) {
+    'english.js', 'recognition.js', 'models.js', 'clips.js', 'meter.js']) {
     const path = join(root, name);
     assert.equal(await realpath(path), path, 'Unexpected symlink');
     files.set('/counter/' + name, { body: await readFile(path), type: types[name.split('.').pop()] });
@@ -151,6 +151,7 @@ function installClipEngine() {
     window.Worker = class {
         constructor() { window.engine = this; }
         postMessage(message) {
+            if (message.action === 'create') window.vocabulary = JSON.parse(message.grammar);
             if (message.action === 'load') {
                 if (window.loadTestModel) return window.loadTestModel(this, message.modelUrl);
                 const event = window.reading === 'missing' ? 'missingModel' : 'load';
@@ -359,6 +360,10 @@ async function checkRecording(page, url) {
     await page.evaluate(() => { window.reading = 'pending'; });
     await page.tap('#readClip');
     await page.waitForFunction(() => window.hasSamples);
+    const words = await page.evaluate(() => window.vocabulary);
+    for (const word of ['one', 'twenty', 'hundred', 'thousand', 'minus', 'reset', '[unk]']) {
+        assert.ok(words.includes(word), word);
+    }
     await page.tap('#readClip');
     assert.ok(await page.evaluate(() => window.engine.stopped));
     await page.evaluate(() => { window.engine.reply('eight'); window.reading = '[unk] five'; });
@@ -763,6 +768,7 @@ async function checkCounts(page, url) {
     await page.tap('#add');
     await page.tap('[data-mode=speech]');
     await say('twenty eight twenty nine twenty twenty one');
+    assert.equal(await page.evaluate(() => window.requests.at(-1).lang), 'en-US');
     await total(1);
     assert.match(await page.textContent('#issue'), /After 29, expected 30 but got 20/);
     assert.equal(await page.textContent('#projected'), 'Use 31');

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:counter/english.dart';
 import 'package:counter/inputs.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -8,9 +9,29 @@ void main() {
   final fixtures = jsonDecode(
     File('test/inputs.json').readAsStringSync(),
   ) as Map<String, dynamic>;
+  test('English keeps every number in order and marks ambiguous runs', () {
+    for (final item in fixtures['parserExamples'] as List<dynamic>) {
+      final sample = item as Map<String, dynamic>;
+      final text = sample['text'] as String;
+      final parsed = parseEnglish(text)!;
+      expect(parsed.values, sample['values'], reason: text);
+      final split = parsed.split;
+      expect(
+        split == null
+            ? null
+            : {
+                'source': split.source,
+                'last': split.last,
+                'digits': split.digits,
+              },
+        sample['split'],
+        reason: text,
+      );
+    }
+  });
   test('a spoken sequence sets the final number', () {
     for (final entry in (fixtures['speech'] as Map<String, dynamic>).entries) {
-      final reading = CountSequence().read(entry.key);
+      final reading = CountSequence(parseEnglish).read(entry.key);
       expect(reading?.last, entry.value, reason: entry.key);
       expect(reading?.warning, isNull, reason: entry.key);
     }
@@ -19,14 +40,14 @@ void main() {
     for (final item in fixtures['review'] as List<dynamic>) {
       final sample = item as Map<String, dynamic>;
       final text = sample['text'] as String;
-      final reading = CountSequence().read(text);
+      final reading = CountSequence(parseEnglish).read(text);
       expect(reading?.last, sample['last'], reason: text);
       expect(reading?.alternative, sample['alternative'], reason: text);
       expect(reading?.warning, contains(sample['notice']), reason: text);
     }
   });
   test('only accepted counts establish a run between clips', () {
-    final sequence = CountSequence();
+    final sequence = CountSequence(parseEnglish);
     sequence.read('28 29');
     expect(sequence.read('20 21')!.warning, isNull);
     sequence.accept(sequence.read('28')!, 28);
@@ -39,6 +60,36 @@ void main() {
     expect(sequence.read('32')!.warning, isNull);
     sequence.clear();
     expect(sequence.read('20 21')!.warning, isNull);
+  });
+  test('only an expected next number resolves a split automatically', () {
+    final sequence = CountSequence(parseEnglish);
+    sequence.accept(sequence.read('121 122')!, 122);
+    expect(sequence.read('123')!.warning, isNull);
+    sequence.clear();
+    final split = sequence.read('123')!;
+    expect(split.alternative, 3);
+    sequence.accept(split, 3);
+    expect(sequence.read('4')!.warning, isNull);
+    expect(sequence.read('5')!.alternative, 4);
+  });
+  test('the parser gets the original text without English fallback', () {
+    final notation = fixtures['testNotation'] as Map<String, dynamic>;
+    final sequence = CountSequence((text) {
+      final values = notation[text] as List<dynamic>?;
+      return values == null ? null : (values: values.cast<int>(), split: null);
+    });
+    final start = sequence.read('２８・２９…')!;
+    expect(start.last, 29);
+    sequence.accept(start, 29);
+    for (final invalid in ['thirty', 'empty', 'too low', 'too high']) {
+      expect(sequence.read(invalid), isNull, reason: invalid);
+    }
+    final warning = sequence.read('２０・２１')!;
+    expect(warning.last, 21);
+    expect(warning.alternative, 31);
+    expect(warning.warning, contains('expected 30 but got 20'));
+    sequence.accept(warning, 31);
+    expect(sequence.read('３２')!.warning, isNull);
   });
   for (final fixture in fixtures['sounds'] as List<dynamic>) {
     final sample = fixture as Map<String, dynamic>;

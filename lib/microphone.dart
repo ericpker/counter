@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'english.dart';
 import 'inputs.dart';
 
 enum InputMode { tap, sounds, speech }
@@ -23,7 +24,7 @@ class Microphone extends ChangeNotifier {
   int _next = 0;
   int? _session;
   int? _previous;
-  final _sequence = CountSequence();
+  final _sequence = CountSequence(parseEnglish);
   CountReading? _pending;
   SoundGate _gate = SoundGate();
 

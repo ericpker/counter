@@ -1,5 +1,5 @@
 import { Microphone } from './microphone.js';
-import { readCount } from './recognition.js';
+import { readCount, speechLanguage } from './recognition.js';
 import { hasStoredModel, setupModelSettings } from './models.js';
 
 function recordingName(type) {
@@ -31,7 +31,7 @@ export function setupClips(sequence, confirm, stopLive) {
     let reading;
 
     // This hint survives reloads. The worker still checks the actual cache before a large download.
-    const modelKey = 'counter.english.v1';
+    const modelKey = speechLanguage.modelKey;
     let enabled = false;
     let temporary = false;
 

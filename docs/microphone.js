@@ -1,4 +1,5 @@
 import { SoundGate } from './inputs.js';
+import { speechLanguage } from './recognition.js';
 
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 const Audio = window.AudioContext || window.webkitAudioContext;
@@ -151,7 +152,7 @@ export class Microphone {
 
     speech() {
         const recognition = this.recognizer = new Recognition();
-        recognition.lang = 'en-US';
+        recognition.lang = speechLanguage.locale;
         recognition.continuous = false;
         recognition.interimResults = false;
         recognition.onstart = () => {

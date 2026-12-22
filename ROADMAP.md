@@ -14,6 +14,7 @@
 - [x] Recognize English counts through 999,999. [Flag possible miscounts](README.md#check-a-possible-miscount) within a phrase and across accepted counts, then wait for a choice on both clients.
 - [x] Manage the browser model from [Speech settings](README.md#speech-settings). Show the language, download size, storage location and installed status. Confirm removal and preserve the tally.
 - [x] Provide Android Speech settings with an offline English status check and explicit download request where supported. Offer a system settings shortcut and manual directions.
+- [x] Separate [language-specific parsing](README.md#adding-a-counting-language) from miscount checks in both clients. Exercise the same sequence checks with a test parser. US English remains the only enabled language.
 - [ ] Verify model management and a count across 99 on the Pixel in both clients. Check the device-specific speech provider, status updates and return from Android settings.
 - [ ] Test **Speech → Record** on the Pixel. Save and reopen a clip, try “twenty one” and “one two three four”, check recognition time and Undo, and verify mic release on interruption.
 - [ ] Open the [live site](https://ericpker.github.io/counter/) in Firefox on Android. In **Speech**, tap the empty field and check the **No text yet** guidance. Try [keyboard dictation](README.md#keyboard-dictation), confirm 21 and undo. Retest **Sounds → Start listening** after the [microphone checks](README.md#microphone-help). Check denial, retry, an active meter and Stop.

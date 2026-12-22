@@ -123,6 +123,15 @@ For Firefox, install it with `node node_modules/playwright/cli.js install firefo
 
 For a separate model check, use **Speech → Open file** with a short synthetic English WAV saying “twenty one”. In a fresh profile check that external requests begin only on **Download and read** or **Download model** and carry no audio. Confirm 21 and undo. Reload and reopen the file. Check the preview appears automatically. Repeat with silence and check the tally stays unchanged. Open **Speech settings**, remove the model and reopen the clip. Check that Counter asks before downloading again.
 
+## Adding a counting language
+
+Counter currently recognizes US English. A recognizer produces text. A language parser turns that text into an ordered list of numbers. Both clients use the same rules for checking a sequence, asking for confirmation and remembering the last accepted count.
+
+1. Start with shared examples in [test/inputs.json](test/inputs.json). Cover number words, local digits, grouping, punctuation, ambiguous runs, jumps and phrases that must leave the total alone.
+2. Use the [web](docs/english.js) and [Flutter](lib/english.dart) parsers as examples. Each parser receives the original text and handles its own spacing and number grammar. Reject the whole phrase with `null` if any part is unclear. Otherwise return `values` in order from 1 through 999,999. For one number that may represent a run, `split` gives the displayed `source`, whether the run uses individual `digits` and its `last` number. For example, English `99,100` can also end at 100.
+3. Pair the parser with the right recognizer. On the web, [select](docs/recognition.js) the locale, vocabulary, pinned model and distinct storage key together. Include the module in [the portable build](tool/standalone.mjs) and [browser tests](test/browser.mjs). On Android, match the [Flutter parser](lib/microphone.dart) to the [recognition, availability and download settings](platform/SpeechSettings.kt).
+4. Update the language label, guidance and examples in both clients. Test a real recognition result as well as the shared text cases. Keep model downloads opt-in. Clear pending results and sequence history when switching languages.
+
 ## Phone checks
 
 1. Start at zero. Tap twice. In the app, enable **Volume buttons**. Hold Up, release, press Up twice, then Down once. Expect 4 and unchanged audio volume. Repeat at minimum and maximum volume.

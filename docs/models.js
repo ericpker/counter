@@ -1,9 +1,9 @@
-import { installModel, model } from './recognition.js';
+import { installModel, speechLanguage } from './recognition.js';
 
 // The pinned Vosk worker mounts /vosk in IndexedDB and names a directory
 // after the model URL. Other models and apps can share the same database.
 function storedModel(remove) {
-    const root = '/vosk/' + model.replace(/\W/g, '_');
+    const root = '/vosk/' + speechLanguage.model.replace(/\W/g, '_');
     const children = IDBKeyRange.bound(root + '/', root + '/\uffff');
     return new Promise((resolve, reject) => {
         const open = indexedDB.open('/vosk');

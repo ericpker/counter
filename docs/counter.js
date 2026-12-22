@@ -1,4 +1,5 @@
 import { CountSequence } from './inputs.js';
+import { speechLanguage } from './recognition.js';
 import { Microphone, micBlocked, unavailable } from './microphone.js';
 import { setupClips } from './clips.js';
 
@@ -21,7 +22,7 @@ const review = byId('review');
 const issue = byId('issue');
 const lastNumber = byId('lastNumber');
 const projected = byId('projected');
-const sequence = new CountSequence();
+const sequence = new CountSequence(speechLanguage.parse);
 let pending = null;
 const guide = byId('guide');
 const status = byId('status');

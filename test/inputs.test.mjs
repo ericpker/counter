@@ -1,12 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { english } from '../docs/english.js';
 import { CountSequence, SoundGate } from '../docs/inputs.js';
 
 const samples = JSON.parse(readFileSync(new URL('inputs.json', import.meta.url)));
+test('English keeps every number in order and marks ambiguous runs', () => {
+    for (const { text, values, split = null } of samples.parserExamples) {
+        assert.deepEqual(english.parse(text), { values, split }, text);
+    }
+});
+
 test('only the final number in a recognized count sets the total', () => {
     for (const [phrase, expected] of Object.entries(samples.speech)) {
-        const reading = new CountSequence().read(phrase);
+        const reading = new CountSequence(english.parse).read(phrase);
         assert.equal(reading?.last ?? null, expected, phrase);
         assert.ok(!reading?.warning, phrase);
     }
@@ -14,7 +21,7 @@ test('only the final number in a recognized count sets the total', () => {
 
 test('a jump, repeat or joined digit string needs a choice', () => {
     for (const { text, last, alternative, notice } of samples.review) {
-        const reading = new CountSequence().read(text);
+        const reading = new CountSequence(english.parse).read(text);
         assert.equal(reading?.last, last, text);
         assert.equal(reading.alternative, alternative, text);
         assert.ok(reading.warning?.includes(notice), text);
@@ -22,7 +29,7 @@ test('a jump, repeat or joined digit string needs a choice', () => {
 });
 
 test('only accepted counts establish a run between clips', () => {
-    const sequence = new CountSequence();
+    const sequence = new CountSequence(english.parse);
     sequence.read('28 29');
     assert.equal(sequence.read('20 21').warning, null);
     sequence.accept(sequence.read('28'), 28);
@@ -35,6 +42,37 @@ test('only accepted counts establish a run between clips', () => {
     assert.equal(sequence.read('32').warning, null);
     sequence.clear();
     assert.equal(sequence.read('20 21').warning, null);
+});
+
+test('only an expected next number resolves a split automatically', () => {
+    const sequence = new CountSequence(english.parse);
+    sequence.accept(sequence.read('121 122'), 122);
+    assert.equal(sequence.read('123').warning, null);
+    sequence.clear();
+    const split = sequence.read('123');
+    assert.equal(split.alternative, 3);
+    sequence.accept(split, 3);
+    assert.equal(sequence.read('4').warning, null);
+    assert.equal(sequence.read('5').alternative, 4);
+});
+
+test('the parser gets the original text and supplies counts without English fallback', () => {
+    const sequence = new CountSequence(text => {
+        const values = samples.testNotation[text];
+        return values ? { values } : null;
+    });
+    const start = sequence.read('２８・２９…');
+    assert.equal(start?.last, 29);
+    sequence.accept(start, 29);
+    for (const invalid of ['thirty', 'empty', 'too low', 'too high']) {
+        assert.equal(sequence.read(invalid), null, invalid);
+    }
+    const warning = sequence.read('２０・２１');
+    assert.equal(warning.last, 21);
+    assert.equal(warning.alternative, 31);
+    assert.match(warning.warning, /expected 30 but got 20/);
+    sequence.accept(warning, 31);
+    assert.equal(sequence.read('３２').warning, null);
 });
 
 for (const sample of samples.sounds) {

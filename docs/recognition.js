@@ -1,13 +1,11 @@
-import { countWords } from './inputs.js';
+import { english } from './english.js';
+
+export const speechLanguage = english;
 
 // Download only by request. Pin the worker, WebAssembly and English model separately.
 const runtime = 'https://cdn.jsdelivr.net/npm/@lichess-org/vosk-browser@0.0.3/dist/';
-export const model = 'https://huggingface.co/Andesprit/vosk-small/resolve/4d38d0a236510fb9877d125f2d79e7e6d8edd4a5/vosk-model-small-en-us-0.15.tar.gz';
-const modelHash = 'sha256-NcM53lcto/uKUta4JnwoLfaD83DTap96ZhzUR+FVlNw=';
 const sampleRate = 16000;
-// Let the recognizer report unsupported words rather than forcing them into a valid count.
-const grammar = JSON.stringify([...countWords, 'million', 'point',
-    'negative', 'minus', 'plus', 'reset', 'clear', 'stop', '[unk]']);
+const grammar = JSON.stringify(speechLanguage.vocabulary);
 
 async function samplesFrom(clip) {
     let audio;
@@ -42,9 +40,9 @@ async function asset(name, integrity, signal) {
 // Vosk uses the model URL as its IndexedDB cache key. Give its module a valid URL base
 // even on file:// (blob:null/…), and restrict its fetches to the two pinned inputs.
 function workerSource(script, wasmUrl, download) {
-    const options = { integrity: modelHash, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' };
+    const options = { integrity: speechLanguage.modelHash, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' };
     const setup = `
-        const location = new URL(${JSON.stringify(model)});
+        const location = new URL(${JSON.stringify(speechLanguage.model)});
         const fetch = url => {
             if (url === ${JSON.stringify(wasmUrl)}) return self.fetch(url);
             if (url !== location.href) throw Error('Unexpected model URL');
@@ -76,7 +74,7 @@ function recognize(worker, wasmUrl, samples, signal, progress) {
             if (data?.event === 'result') resolve(data.result.text);
         };
         worker.postMessage({ action: 'set', key: 'logLevel', value: -2 });
-        worker.postMessage({ action: 'load', wasmUrl, modelUrl: model });
+        worker.postMessage({ action: 'load', wasmUrl, modelUrl: speechLanguage.model });
     });
 }
 
