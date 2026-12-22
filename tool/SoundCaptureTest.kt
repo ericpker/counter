@@ -82,4 +82,45 @@ class SoundCaptureTest {
             SoundCapture.clip({ true }) { _, _, _, _ -> if (++reads == 1) 13 else -1 }
         }
     }
+
+    @Test
+    fun streamKeepsOrderedIndependentBlocksAndTheShortTail() {
+        val blocks = mutableListOf<ShortArray>()
+        val total = RecordingReader.RATE * 2 + 17
+        var sent = 0
+        var first = true
+        SoundCapture.streamBlocks({ sent < total }, { data, offset, request, mode ->
+            assertEquals(AudioRecord.READ_NON_BLOCKING, mode)
+            if (first) {
+                first = false
+                0
+            } else {
+                val size = minOf(request, 267, total - sent)
+                repeat(size) { data[offset + it] = (sent++).toShort() }
+                size
+            }
+        }, blocks::add)
+        assertEquals(17, blocks.last().size)
+        assertArrayEquals(ShortArray(total) { it.toShort() }, blocks.flatMap { it.asList() }.toShortArray())
+    }
+
+    @Test
+    fun streamDoesNotStopAtTheClipLimitOrEmitEmptyBlocks() {
+        var sent = 0
+        var total = 0
+        var listening = true
+        SoundCapture.streamBlocks({ listening }, { _, _, size, _ ->
+            if (sent >= 91 * RecordingReader.RATE) {
+                listening = false
+                0
+            } else {
+                sent += size
+                size
+            }
+        }) { block ->
+            check(block.isNotEmpty() && block.size <= RecordingReader.RATE / 4)
+            total += block.size
+        }
+        assertEquals(sent, total)
+    }
 }

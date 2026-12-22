@@ -37,6 +37,12 @@ internal object SoundCapture {
             clip({ active() && System.nanoTime() - start < MAX_SECONDS * 1_000_000_000L }, recorder::read)
         }
 
+    fun stream(active: () -> Boolean, ready: () -> Unit, deliver: (ShortArray) -> Unit) {
+        capture(RecordingReader.RATE, active, ready) { recorder ->
+            streamBlocks(active, recorder::read, deliver)
+        }
+    }
+
     private fun <T> capture(
         rate: Int, active: () -> Boolean, ready: () -> Unit, collect: (AudioRecord) -> T,
     ): T? {
@@ -79,26 +85,46 @@ internal object SoundCapture {
         return if (used == samples.size) samples else samples.copyOf(used)
     }
 
-    // Recheck cancellation even if the driver stops producing samples.
+    // Transfer ownership of each 100 ms block to the recognizer. Keep the short
+    // tail on Stop so it can finish the last word before flushing.
+    fun streamBlocks(
+        active: () -> Boolean,
+        read: (ShortArray, Int, Int, Int) -> Int,
+        deliver: (ShortArray) -> Unit,
+    ) {
+        while (active()) {
+            val block = ShortArray(RecordingReader.RATE / 10)
+            val n = fill(block, active, read)
+            if (n == block.size) deliver(block)
+            else if (n > 0) deliver(block.copyOf(n))
+        }
+    }
+
     fun pump(
         samples: ShortArray,
         active: () -> Boolean,
         read: (ShortArray, Int, Int, Int) -> Int,
         deliver: (DoubleArray) -> Unit,
     ) {
+        while (fill(samples, active, read) == samples.size && active()) deliver(levels(samples))
+    }
+
+    // Recheck cancellation even if the driver stops producing samples.
+    private fun fill(
+        samples: ShortArray,
+        active: () -> Boolean,
+        read: (ShortArray, Int, Int, Int) -> Int,
+    ): Int {
         var offset = 0
-        while (active()) {
+        while (offset < samples.size && active()) {
             val n = read(samples, offset, samples.size - offset, AudioRecord.READ_NON_BLOCKING)
-            check(n >= 0)
+            check(n in 0..samples.size - offset)
             if (n == 0) {
                 Thread.sleep(10)
                 continue
             }
             offset += n
-            if (offset == samples.size) {
-                if (active()) deliver(levels(samples))
-                offset = 0
-            }
         }
+        return offset
     }
 }
