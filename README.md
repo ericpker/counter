@@ -8,16 +8,26 @@ Choose **Ones** or **Tens** alongside the subtract button. Tap **+** or **+10** 
 | --- | --- | --- |
 | Tap | Add or subtract 1 or 10 | Tap, click, or press Space with the page focused |
 | Sounds | Each distinct burst adds the selected amount | Same behavior with Web Audio and microphone access |
-| Speech | Record, type, or use Android’s short-phrase recognizer | Record, open audio, dictate or type, or use live browser recognition where available |
+| Speech | Hands-free, Record, Type or Quick phrase | Hands-free, Record, Open file, typing or dictation, and Quick phrase where available |
 | Volume buttons | Optional Up adds and Down subtracts 1 or 10 | Left to the operating system |
 
 ## Count by ear
 
-For slow counts or long pauses, choose **Speech → [Record](#record-or-open-audio)**. For short phrases or counting sounds, choose **Speech** or **Sounds** and press **Start listening** where available. Choosing a mode alone never requests microphone access. **Stop** cancels live listening. Changing steps or modes, leaving the screen or opening Reset ends capture. Listening never restarts automatically.
+For spoken counts, choose **[Speech → Hands-free](#hands-free)**. Use **[Record](#record-or-open-audio)** when you want to play back the audio. Choosing Speech or Sounds alone never turns on the microphone. Listening never restarts automatically.
 
-- **Sounds** counts separate bursts. Try four taps with a pause between them. Expect 4 in Ones or 40 in Tens. A steady tone counts once. Noise, echoes and connected syllables can affect the result. Sound levels stay on the device and this mode keeps no recording.
-- **Speech** uses US English and accepts totals from 1 to 999,999. Say the actual numbers. Tens checks for jumps of ten. An ordinary live count in Ones sets the total immediately when clear. **Undo** restores the previous total. Recordings, typing, additions, warnings and live counts in Tens all wait for a choice.
-- Live recognition may send audio to a browser or Android speech service. Android requests offline recognition when possible. Use **Record** to process speech locally.
+- **Sounds → Start listening** counts separate bursts. Try four taps with a pause between them. Expect 4 in Ones or 40 in Tens. A steady tone counts once. Noise, echoes and connected syllables can affect the result. Sound levels stay on the device and this mode keeps no recording.
+- **Speech** uses US English and accepts totals from 1 to 999,999. Say the actual numbers. Tens checks for jumps of ten. **Undo** restores the previous total.
+- **Quick phrase** explicitly starts the browser or [Android speech service](https://developer.android.com/reference/android/speech/SpeechRecognizer). It may send audio online, even though Counter requests offline recognition on Android. A clear ordinary count in Ones applies immediately. Additions, warnings and counts in Tens wait for a choice. Stop cancels a short phrase.
+
+### Hands-free
+
+1. Open **Speech → Hands-free**. Approve **Download model** if needed. This is the same optional local English model used for Record. The download is about 41 MB on Android or 44 MB in the browser. See [Speech settings](#speech-settings) for storage and removal. If setup fails, Counter never switches voice services automatically.
+2. Press **Start** and allow microphone access. Wait for **Listening**. Keep Counter in front. Try “ten”, pause, “add another ten”, pause, “add six”. The preview should move from 10 to 20 to 26 as the model finishes each phrase. Short-lived guesses never change the saved total.
+3. Tap **Stop** to finish the last words. Check the full transcript and calculation. Edit “six” to “seven” and compare with the original. **Set to 27** applies the whole session once. **Cancel** discards it. **Undo** restores the total from before the session.
+
+[The local model](https://alphacephei.com/vosk/) processes sound continuously across pauses. It keeps no audio recording. Speech can be misheard, particularly a short word such as “add” or numbers in background conversations. Read the proposal before accepting. Tap and Android volume counting pause while the dialog is open. Close it to count manually.
+
+Each session ends after **15 minutes** or when you stop. There is no wake word or background listener. The app keeps the screen on while listening and the browser requests this when supported. Switching away, losing focus or an audio failure can interrupt the session. Review any words that made it through. Closing the page or app can discard the draft. A startup failure leaves the microphone off so you can retry.
 
 ### Totals and additions
 
@@ -31,7 +41,7 @@ With 40 already counted, try these phrases.
 | “add ten … add six” | Preview 40 + 10 + 6 = 56 |
 | “add six no wait seven” | Edit to “add seven” for 47, or type the intended total |
 
-Start with **add** to build on your current total. A number at the start sets a new starting point. Use one clear number after each **add** or **add another**. Extra words, ambiguous amounts, zero and out-of-range sums need correction. Counter uses fixed counting rules and leaves self-corrections for you to interpret. Recognition can still miss words, so check the audio before accepting a result.
+Start with **add** to build on your current total. A number at the start sets a new starting point. Use one clear number after each **add** or **add another**. Extra words, ambiguous amounts, zero and out-of-range sums need correction. Counter uses fixed counting rules and leaves self-corrections for you to interpret. Recognition can still miss words. Check the transcript and replay the audio if you used Record.
 
 ### Check a possible miscount
 
@@ -51,11 +61,11 @@ In the app, the clip stays in memory until you dismiss it, accept a result or re
 
 ### Speech settings
 
-**Android recording** · Open **Speech → gear → Record**. The optional [Vosk](https://alphacephei.com/vosk/android) reader uses the [small US English model 0.15](https://alphacephei.com/vosk/models). **Download model** fetches 41 MB from alphacephei.com. Allow 115 MB of space for setup. Counter verifies the download before installing about 71 MB in its private app storage. Recordings can then be read offline. **Remove model → Confirm removal** leaves your count and Android voice settings alone. The app, Android speech service and browser manage separate downloads.
+**Android local model** · Open **Speech → gear → Hands-free and Record**. The optional [Vosk](https://alphacephei.com/vosk/android) reader uses the [small US English model 0.15](https://alphacephei.com/vosk/models). **Download model** fetches 41 MB from alphacephei.com. Allow 115 MB of space for setup. Counter verifies the download before installing about 71 MB in its private app storage. Hands-free and Record can then run offline. **Remove model → Confirm removal** leaves your count and Android voice settings alone. The app, Android speech service and browser manage separate downloads.
 
-**Android live speech** · The same gear also has a **Start listening** section. Android’s speech service manages its own language files. On Android 13 and newer, Counter [checks support for offline US English](https://developer.android.com/reference/android/speech/RecognitionSupport) when the service can report it. If it offers a download, tap **Request download**, approve any Android prompt and use **Check again** to confirm installation. A request can remain pending. Use **Android voice settings** to look for language controls. If the shortcut is missing, search Android Settings for “voice input” or “offline speech recognition”. Availability and removal options depend on the provider. The app prefers offline recognition but the service may use a network connection.
+**Android Quick phrase** · The same gear also has a **Quick phrase** section. Android’s speech service manages its own language files. On Android 13 and newer, Counter [checks support for offline US English](https://developer.android.com/reference/android/speech/RecognitionSupport) when the service can report it. If it offers a download, tap **Request download**, approve any Android prompt and use **Check again** to confirm installation. A request can remain pending. Use **Android voice settings** to look for language controls. If the shortcut is missing, search Android Settings for “voice input” or “offline speech recognition”. Availability and removal options depend on the provider. The app prefers offline recognition but the service may use a network connection.
 
-**Browser recording** · On the website or in the standalone file, open **Speech** and tap the gear beside **Open file**. Check whether the US English model is installed or choose **Download model** to prepare it before recording. Opening settings needs no microphone access. Once installed, Counter reads future clips automatically and shows a preview before changing the tally.
+**Browser local model** · On the website or in the standalone file, open **Speech** and tap the gear beside **Open file**. Check whether the US English model is installed or choose **Download model** to prepare Hands-free and Record. Opening settings needs no microphone access. Once installed, Counter reads future clips automatically and shows a preview before changing the tally.
 
 The **44 MB** download includes a [Vosk browser runtime](https://www.npmjs.com/package/@lichess-org/vosk-browser/v/0.0.3) from jsDelivr and a [packaged copy](https://huggingface.co/Andesprit/vosk-small) of the [small US English model](https://alphacephei.com/vosk/models) from Hugging Face. The browser checks the files against pinned hashes. These hosts see download requests. Your clip and recognized words stay on the device. There is no API key or per-count fee.
 
@@ -86,13 +96,13 @@ If the mic is blocked and no prompt appears on Android, check the browser app fi
 2. Return to Counter, press **Start listening** and allow the site when prompted. A normal reload can clear a temporary block.
 3. If still blocked in Firefox, open **Settings → Site settings** (called **Site permissions** in some versions). Choose **Microphone → Ask to allow**. Under **Exceptions**, check `ericpker.github.io` and remove any microphone block. Retry without clearing site data so you keep your count.
 
-The same browser and site permissions apply to **Record**. For spoken numbers in Firefox for Android, try [recording or opening a file](#record-or-open-audio), [keyboard dictation](#keyboard-dictation) or the [Android app](#android).
+The same browser and site permissions apply to **Hands-free** and **Record**. For spoken numbers in Firefox for Android, try [Hands-free](#hands-free), [recording or opening a file](#record-or-open-audio), [keyboard dictation](#keyboard-dictation) or the [Android app](#android).
 
 ## Android
 
 In **Actions → Build Counter APK**, open a successful main push or manual run and download `counter-debug-<short-sha>.apk` under **Artifacts**. The debug download expires after seven days. These builds are for testing. A different debug signing key may prevent an update. Record any important count before removing a previous install.
 
-**Volume buttons** starts off. When enabled, the focused activity consumes volume key presses, repeats and releases. A hold changes the tally once. Button counting pauses while a dialog covers the counter, including during audio review. Turning off the switch, losing focus, locking the phone or switching apps returns control to Android. The next session starts with volume counting off.
+**Volume buttons** starts off. When enabled, the focused activity consumes volume key presses, repeats and releases. A hold changes the tally once. Button counting pauses while a dialog covers the counter, including during Hands-free and audio review. Turning off the switch, losing focus, locking the phone or switching apps returns control to Android. The next session starts with volume counting off.
 
 To build from a clean clone, use Flutter 3.50.3, JDK 25, Python 3, Bash and a configured Android SDK. Run these commands from the repository root.
 
@@ -110,7 +120,7 @@ The APK is `build/app/outputs/flutter-apk/app-debug.apk`. The runner under `andr
 
 ## Website
 
-**[Launch the live website](https://ericpker.github.io/counter/)**. No download or setup is needed.
+**[Launch the live website](https://ericpker.github.io/counter/)**. You can start tapping without any setup.
 
 Serve the static files in `docs/` from any HTTPS host. For [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site), select **Deploy from a branch**, **main**, **/docs** and save. This only publishes the site files. The APK workflow runs separately.
 
@@ -133,7 +143,7 @@ node --test test/*.test.mjs
 node test/browser.mjs
 ```
 
-For Firefox, install it with `node node_modules/playwright/cli.js install firefox` and run `node test/browser.mjs --firefox`. The browser tests use a temporary loopback address, synthetic sound, a working audio output (a silent sink works) and simulated speech results. They exercise recording, download, file selection and decoding on the served site and portable file without downloading a model.
+For Firefox, install it with `node node_modules/playwright/cli.js install firefox` and run `node test/browser.mjs --firefox`. The browser tests use a temporary loopback address, synthetic sound, a working audio output (a silent sink works) and simulated speech results. They exercise Hands-free including interruptions, recording, download, file selection and decoding on the served site and portable file without downloading a model.
 
 For a separate model check, use **Speech → Open file** with a short synthetic English WAV saying “twenty one”. In a fresh profile check that external requests begin only on **Download and read** or **Download model** and carry no audio. Confirm 21 and undo. Reload and reopen the file. Check the preview appears automatically. Repeat with silence and check the tally stays unchanged. Open **Speech settings**, remove the model and reopen the clip. Check that Counter asks before downloading again.
 
@@ -149,12 +159,14 @@ Counter currently recognizes US English. A recognizer produces text. A language 
 
 ## Phone checks
 
+Start with [Hands-free](#hands-free) on the phone. Check the preview through long pauses, Stop twice quickly, correct the last word and undo. Switch apps during a second attempt. Verify the microphone releases, the count stays put and listening does not resume. Repeat in Firefox on Android.
+
 1. Start at zero. Tap twice. In the app, enable **Volume buttons**. Hold Up, release, press Up twice, then Down once. Expect 4 and unchanged audio volume. Repeat at minimum and maximum volume.
 2. Switch away, use the keys for audio and return. Expect the tally and an off switch. Reopen, cancel Reset, then confirm it. Subtract should stop at zero.
 3. In each client, start **Sounds** and make four separated taps. Try a continuous sound. Stop and verify the microphone indicator clears. Try denial, retry and switching away while listening.
-4. In the app or a supported browser, try **Speech** with “one two three four”, check for 4 and tap Undo. Confirm you can cancel before a result, adjust manually and see Stop in portrait and landscape.
+4. In the app or a supported browser, try **Speech → Quick phrase** with “one two three four”, check for 4 and tap Undo. Confirm you can cancel before a result, adjust manually and see Stop in portrait and landscape.
 5. In Firefox for Android, try [keyboard dictation](#keyboard-dictation). The tally should stay unchanged until you confirm. Verify **Undo**, then switch to **Sounds**.
 6. Select **Tens** in each client. Check two taps, a subtraction and two sound bursts. In the app repeat with volume keys. Try “ten twenty forty” and check the choice between 40 and 30.
 7. Try [Speech → Record](#record-or-open-audio) in both clients. Pause for ten seconds between “ten”, “add another ten” and “add six”. Replay, check the proposal of 26 and edit “six” to “seven”. Set 27 and undo. Try “add six no wait seven” and check the words before deciding. On the web, save and reopen a clip. Interrupt a recording and verify mic release.
 8. Switch back to **Ones**. In both clients, say “twenty eight, twenty nine, twenty, twenty one”. Check the warning and the unchanged total. Choose 31 and undo it. Try “ninety nine, one hundred, one hundred and one” and check for 101.
-9. In the app, open **Speech settings**. Remove the recording model, cancel a download and try again. After installing, try Record in airplane mode. Turn airplane mode off. Check the reported status and Android shortcut, then return and use **Check again**. Confirm no recording starts. If you request offline English, check the status again when the download finishes.
+9. In the app, open **Speech settings**. Remove the recording model, cancel a download and try again. After installing, try Hands-free and Record in airplane mode. Turn airplane mode off. Check the reported status and Android shortcut, then return and use **Check again**. Confirm no recording starts. If you request offline English, check the status again when the download finishes.

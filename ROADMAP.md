@@ -18,6 +18,8 @@
 - [x] Count by ones or tens with touch, keyboard, Android volume buttons and distinct sounds. Check spoken sequences with the selected step and review explicit [additions](README.md#totals-and-additions).
 - [x] Let recordings span pauses for up to 90 seconds on both clients. Replay before applying, compare original words with corrections, and offer manual entry without downloading a model.
 - [x] Add a separate optional Android English recording model with verified installation, cancellation, removal and on-device reading. Keep Android’s live speech service available for short counts.
+- [x] Make [Hands-free](README.md#hands-free) the primary Speech action on both clients. Process a foreground stream locally, preview completed phrases and let the user check one transcript before applying. Keep the system service behind Quick phrase.
+- [ ] Test Hands-free with real speech, pauses and background conversation on a phone. Check mic release on Stop, interruption and timeout, plus screen behavior and responsiveness. Check for dropped “add” and false counts. Try Android offline after setup.
 - [ ] On a phone, try a long pause during “ten, add another ten, add six”, correct the last part, then Undo. Check the total stays unchanged for unclear corrections. Try two volume steps and four sound bursts in Tens. Verify the Android recording model offline and check cancellation during download and capture.
 - [ ] Verify model management and a count across 99 on the Pixel in both clients. Check the device-specific speech provider, status updates and return from Android settings.
 - [ ] Test **Speech → Record** on the Pixel. Save and reopen a clip on the web, try “twenty one” and “one two three four”, check recognition time and Undo, and verify mic release on interruption.
@@ -25,6 +27,8 @@
 - [ ] Run the [phone checks](README.md#phone-checks). Compare a 20-item tally by touch, by volume key and by distinct sounds. Note missed inputs, accidental doubles and speech transcription errors.
 
 ## After testing
+
+Consider keeping tap and volume controls available alongside a single microphone control for voice or sound bursts. Decide whether manual presses survive a canceled speech draft before changing the layout.
 
 Use the first trial to decide whether microphone sensitivity, additional counting patterns or a second volume mapping would improve accuracy. Preserve the instant tap workflow and keep microphone use optional.
 
