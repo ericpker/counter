@@ -1,6 +1,9 @@
 import { english } from './english.js';
 
 export const speechLanguage = english;
+export const clipSeconds = 90;
+// Encoders can add a little padding at the automatic recording cutoff.
+export const clipTooLong = seconds => Number.isFinite(seconds) && seconds > clipSeconds + .5;
 
 // Download only by request. Pin the worker, WebAssembly and English model separately.
 const runtime = 'https://cdn.jsdelivr.net/npm/@lichess-org/vosk-browser@0.0.3/dist/';
@@ -15,7 +18,7 @@ async function samplesFrom(clip) {
     } catch {
         throw Error('Could not decode this clip. Try a short WAV file or a new recording.');
     }
-    if (audio.duration > 30) throw Error('Choose a clip up to 30 seconds long.');
+    if (clipTooLong(audio.duration)) throw Error('Choose a clip up to ' + clipSeconds + ' seconds long.');
     // Vosk expects mono samples in the 16-bit PCM range. Pad both ends of short words.
     const pad = sampleRate / 4;
     const samples = new Float32Array(audio.length + 2 * pad);
@@ -58,20 +61,42 @@ function workerSource(script, wasmUrl, download) {
 
 function recognize(worker, wasmUrl, samples, signal, progress) {
     return new Promise((resolve, reject) => {
+        const recognizerId = 'count';
+        const segments = [];
+        let offset = 0;
+        let finishing = false;
+        // The pinned worker replies once per chunk, then once more for the final flush.
+        // Limit working memory and let a pause end a phrase without ending the clip.
+        function next() {
+            if (offset === samples.length) {
+                finishing = true;
+                worker.postMessage({ action: 'retrieveFinalResult', recognizerId });
+                return;
+            }
+            const data = samples.slice(offset, offset + sampleRate);
+            offset += data.length;
+            worker.postMessage({ action: 'audioChunk', recognizerId, sampleRate, data }, [data.buffer]);
+        }
         signal.addEventListener('abort', () => reject(signal.reason), { once: true });
         worker.onerror = worker.onmessageerror = () => reject(Error('Worker failed'));
         worker.onmessage = ({ data }) => {
+            if (signal.aborted) return;
             if (data?.event === 'error') return reject(Error('Recognition failed'));
             if (data?.event === 'missingModel') return resolve(null);
             if (data?.event === 'load') {
                 if (!samples) return resolve(true);
                 progress('Reading count…');
-                const recognizerId = 'count';
                 worker.postMessage({ action: 'create', recognizerId, sampleRate, grammar });
-                worker.postMessage({ action: 'audioChunk', recognizerId, sampleRate, data: samples }, [samples.buffer]);
-                worker.postMessage({ action: 'retrieveFinalResult', recognizerId });
+                next();
             }
-            if (data?.event === 'result') resolve(data.result.text);
+            if (data?.event === 'partialresult') next();
+            if (data?.event === 'result') {
+                const text = data.result?.text;
+                if (typeof text !== 'string') return reject(Error('Invalid speech result'));
+                if (text.trim()) segments.push(text.trim());
+                if (finishing) resolve(segments.join(' '));
+                else next();
+            }
         };
         worker.postMessage({ action: 'set', key: 'logLevel', value: -2 });
         worker.postMessage({ action: 'load', wasmUrl, modelUrl: speechLanguage.model });

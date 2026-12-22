@@ -204,6 +204,7 @@ dialog header { padding: 0; border: 0; }
 .clipActions { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
 #clipSource .clipActions { margin-bottom: .8rem; }
 #clipSource button { flex: auto; }
+#elapsed { font-variant-numeric: tabular-nums; font-weight: 600; }
 #openAudio { background: var(--panel); }
 #openAudio:disabled { display: none; }
 #playback { display: block; width: 100%; }

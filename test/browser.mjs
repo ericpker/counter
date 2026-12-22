@@ -210,7 +210,11 @@ function installClipEngine() {
                 this.onmessage({ data: { event } });
             }
             if (message.action === 'audioChunk') {
-                window.hasSamples = message.sampleRate === 16000 && message.data.some(v => Math.abs(v) > 1000);
+                window.hasSamples ||= message.sampleRate === 16000 && message.data.some(v => Math.abs(v) > 1000);
+                // Each chunk returns a result at the end of a phrase, or a temporary partial.
+                const text = window.segments?.shift();
+                if (text) this.reply(text);
+                else this.onmessage({ data: { event: 'partialresult', result: { partial: 'six' } } });
             }
             if (message.action === 'retrieveFinalResult' && window.reading !== 'pending') {
                 this.reply(window.reading);
@@ -219,6 +223,65 @@ function installClipEngine() {
         reply(text) { this.onmessage({ data: { event: 'result', result: { text } } }); }
         terminate() { this.stopped = true; }
     };
+}
+
+// A single pulse in an otherwise silent mono PCM clip. The browser still decodes the whole file.
+function longClip(seconds) {
+    const bytes = seconds * 16000 * 2;
+    const buffer = Buffer.alloc(44 + bytes);
+    buffer.write('RIFF');
+    buffer.writeUInt32LE(bytes + 36, 4);
+    buffer.write('WAVEfmt ', 8);
+    buffer.writeUInt32LE(16, 16);
+    buffer.writeUInt16LE(1, 20);
+    buffer.writeUInt16LE(1, 22);
+    buffer.writeUInt32LE(16000, 24);
+    buffer.writeUInt32LE(32000, 28);
+    buffer.writeUInt16LE(2, 32);
+    buffer.writeUInt16LE(16, 34);
+    buffer.write('data', 36);
+    buffer.writeUInt32LE(bytes, 40);
+    buffer.writeInt16LE(8192, 50);
+    return { name: 'count.wav', mimeType: 'audio/wav', buffer };
+}
+
+async function checkSlowCounts(page, url) {
+    await page.addInitScript(installTestInputs);
+    await page.addInitScript(installClipEngine);
+    await page.goto(url);
+    await page.tap('[data-step="10"]');
+    await page.tap('[data-mode=speech]');
+    await page.evaluate(() => {
+        window.segments = ['ten', null, 'twenty'];
+        window.reading = 'thirty';
+    });
+    await page.setInputFiles('#audioFile', longClip(90));
+    await page.waitForFunction(() => Number.isFinite(document.querySelector('#playback').duration));
+    assert.ok(await page.isEnabled('#readClip'), 'Accept 90 seconds, including long pauses');
+    await page.tap('#readClip');
+    await page.waitForSelector('#setClip:visible');
+    assert.equal(await page.textContent('#setClip'), 'Set to 30');
+    assert.match(await page.textContent('#clipStatus'), /ten twenty thirty/);
+    assert.equal(await page.textContent('#total'), '0');
+    await page.tap('#closeClip');
+    await page.setInputFiles('#audioFile', longClip(91));
+    await page.waitForFunction(() => document.querySelector('#clipStatus').textContent.includes('90 seconds'));
+    assert.ok(await page.isHidden('#setClip'));
+    await page.tap('#closeClip');
+    await page.clock.install();
+    await page.tap('#recordClip');
+    await page.waitForSelector('#record[data-active]');
+    await page.clock.fastForward(20000);
+    assert.equal(await page.evaluate(() => window.tracks[0].readyState), 'live');
+    assert.ok(await page.isVisible('#elapsed'));
+    await page.evaluate(() => window.bursts());
+    await page.clock.fastForward(71000);
+    await page.waitForSelector('#saveAudio:visible');
+    assert.ok(await page.isHidden('#elapsed'));
+    assert.equal(await page.evaluate(() => window.tracks[0].readyState), 'ended');
+    await page.evaluate(() => window.testAudio.close());
+    await page.tap('#closeClip');
+    assert.equal(await page.textContent('#total'), '0');
 }
 
 async function checkModelSettings(page, url) {
@@ -911,6 +974,7 @@ try {
         : await chromium.launch({ channel: 'chrome', chromiumSandbox: true });
     for (const [check, url] of [[checkModelSettings, rootUrl], [checkModelSettings, standalone],
         [checkSteps, rootUrl], [checkSteps, standalone],
+        [checkSlowCounts, rootUrl], [checkSlowCounts, standalone],
         [checkCounts, rootUrl], [checkCounts, standalone],
         [checkRecording, rootUrl], [checkRecording, standalone], [checkRecordingInterrupted, rootUrl],
         [checkBlockedMic, rootUrl], [checkDictation, rootUrl],

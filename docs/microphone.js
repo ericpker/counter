@@ -1,5 +1,5 @@
 import { SoundGate } from './inputs.js';
-import { speechLanguage } from './recognition.js';
+import { clipSeconds, speechLanguage } from './recognition.js';
 
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 const Audio = window.AudioContext || window.webkitAudioContext;
@@ -137,7 +137,7 @@ export class Microphone {
         };
         recorder.start();
         clearTimeout(this.timer);
-        this.timer = setTimeout(() => this.finishRecording(), 15000);
+        this.timer = setTimeout(() => this.finishRecording(), clipSeconds * 1000);
         this.callbacks.ready();
     }
 

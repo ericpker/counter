@@ -1,5 +1,5 @@
 import { Microphone } from './microphone.js';
-import { readCount, speechLanguage } from './recognition.js';
+import { clipSeconds, clipTooLong, readCount, speechLanguage } from './recognition.js';
 import { hasStoredModel, setupModelSettings } from './models.js';
 
 function recordingName(type) {
@@ -12,6 +12,7 @@ export function setupClips(sequence, confirm, stopLive) {
     const el = id => document.getElementById(id);
     const dialog = el('clip');
     const record = el('record');
+    const elapsed = el('elapsed');
     const open = el('openAudio');
     const file = el('audioFile');
     const status = el('clipStatus');
@@ -27,6 +28,7 @@ export function setupClips(sequence, confirm, stopLive) {
     let mic;
     let job;
     let timeout;
+    let timer;
     let clip;
     let reading;
 
@@ -47,6 +49,8 @@ export function setupClips(sequence, confirm, stopLive) {
     setupModelSettings(rememberModel, stopLive);
 
     function stopRecording(message) {
+        clearInterval(timer);
+        elapsed.hidden = true;
         mic?.stop();
         mic = null;
         record.removeAttribute('data-active');
@@ -125,7 +129,15 @@ export function setupClips(sequence, confirm, stopLive) {
             ready() {
                 record.setAttribute('data-active', '');
                 record.textContent = 'Stop';
-                status.textContent = 'Recording… Stops after 15 seconds.';
+                status.textContent = 'Recording… Pauses are fine. Tap Stop when done.';
+                const started = performance.now();
+                function tick() {
+                    const seconds = Math.floor((performance.now() - started) / 1000);
+                    elapsed.textContent = Math.min(seconds, clipSeconds) + ' / ' + clipSeconds + ' s';
+                }
+                tick();
+                timer = setInterval(tick, 1000);
+                elapsed.hidden = false;
             },
             end(message, blob) {
                 stopRecording(message);
@@ -162,9 +174,9 @@ export function setupClips(sequence, confirm, stopLive) {
     });
     audio.addEventListener('durationchange', () => {
         // Some streaming formats report Infinity. Check the decoded duration too.
-        if (clip && Number.isFinite(audio.duration) && audio.duration > 30) {
+        if (clip && clipTooLong(audio.duration)) {
             read.disabled = true;
-            stopReading('Choose a clip up to 30 seconds long.');
+            stopReading('Choose a clip up to ' + clipSeconds + ' seconds long.');
         }
     });
 
