@@ -28,6 +28,17 @@ class Microphone extends ChangeNotifier {
   CountReading? _pending;
   SoundGate _gate = SoundGate();
 
+  int get step => _sequence.step;
+  bool get canAdd => read() <= 0x7fffffffffffffff - step;
+
+  void countBy(int value) {
+    if (step == value) return;
+    _stop();
+    _previous = null;
+    _sequence.step = value;
+    notifyListeners();
+  }
+
   bool get active => _session != null;
   bool get canUndo => _previous != null;
   CountReading? get pending => _pending;
@@ -80,7 +91,7 @@ class Microphone extends ChangeNotifier {
       case 'levels':
         if (mode != InputMode.sounds || data is! Float64List) return;
         for (final rms in data) {
-          if (_gate.accept(rms)) write(read() + 1);
+          if (_gate.accept(rms) && canAdd) write(read() + step);
         }
         if (data.isNotEmpty) level.value = (data.last * 10).clamp(0, 1);
         return;

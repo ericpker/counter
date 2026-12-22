@@ -73,7 +73,7 @@ class _InputControlsState extends State<InputControls> {
           Text(
             speech
                 ? 'Count in English (1–999,999). Check any jumps before setting the total. Android may send audio to a speech service.'
-                : 'Each distinct sound adds one. Pause briefly between sounds. Audio stays on this device.',
+                : 'Each distinct sound adds ${mic.step}. Pause briefly between sounds. Audio stays on this device.',
           ),
           if (mic.status.isNotEmpty)
             Padding(

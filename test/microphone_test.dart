@@ -164,6 +164,24 @@ void main() {
     expect(saved, 8);
   });
 
+  testWidgets('changing step stops the mic and discards late sound hits', (
+    tester,
+  ) async {
+    await open(tester);
+    await tap(tester, 'Tens');
+    await tap(tester, 'Sounds');
+    final id = await start(tester);
+    final levels = Float64List.fromList([0.2, ...List.filled(17, 0.0), 0.3]);
+    await event(tester, id, 'levels', levels);
+    expect(saved, 20);
+    await tap(tester, 'Ones');
+    expect(calls.last.method, 'stop');
+    await event(tester, id, 'levels', levels);
+    expect(saved, 20);
+    await event(tester, await start(tester), 'levels', levels);
+    expect(saved, 22);
+  });
+
   testWidgets('spoken values replace the total once and offer undo', (
     tester,
   ) async {

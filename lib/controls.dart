@@ -43,7 +43,7 @@ class CounterControls extends StatelessWidget {
 
   final Microphone mic;
   final int count;
-  final VoidCallback onAdd;
+  final VoidCallback? onAdd;
   final VoidCallback? onSubtract;
   final VoidCallback? onReset;
   final VoidCallback? onRetry;
@@ -108,14 +108,26 @@ class CounterControls extends StatelessWidget {
           onPressed: onSubtract,
           style: FilledButton.styleFrom(
             enableFeedback: !mic.active,
-            minimumSize: const Size(162, 52),
+            minimumSize: const Size(136, 52),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             foregroundColor: colors.onSurface,
             backgroundColor: colors.surfaceContainer,
           ),
           icon: const Icon(Icons.remove, size: 24),
-          label: const Text('Subtract one'),
+          label: Text(mic.step == 1 ? 'Subtract one' : 'Subtract ten'),
+        );
+        final adjust = Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 6,
+          children: [
+            subtract,
+            _StepSelector(mic: mic),
+          ],
         );
         final add = _CountButton(
+          step: mic.step,
           size: buttonSize,
           onPressed: onAdd,
           feedback: !mic.active,
@@ -180,7 +192,7 @@ class CounterControls extends StatelessWidget {
                                   children: [
                                     total,
                                     const SizedBox(height: 12),
-                                    subtract,
+                                    adjust,
                                   ],
                                 ),
                               ),
@@ -200,7 +212,7 @@ class CounterControls extends StatelessWidget {
                           padding: EdgeInsets.symmetric(
                             vertical: hasMic ? 10 : 18,
                           ),
-                          child: subtract,
+                          child: adjust,
                         ),
                       ],
                       SwitchListTile(
@@ -219,7 +231,7 @@ class CounterControls extends StatelessWidget {
                         ),
                         subtitle: Text(
                           volume
-                              ? 'Up adds 1 · Down subtracts 1'
+                              ? 'Up adds ${mic.step} · Down subtracts ${mic.step}'
                               : 'Use the side keys to count',
                         ),
                         value: volume,
@@ -241,14 +253,65 @@ class CounterControls extends StatelessWidget {
   }
 }
 
+class _StepSelector extends StatelessWidget {
+  const _StepSelector({required this.mic});
+  final Microphone mic;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: 'Count by',
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.surfaceContainer,
+          borderRadius: BorderRadius.circular(26),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(2),
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            children: [
+              for (final step in [1, 10])
+                TextButton(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(60, 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    enableFeedback: !mic.active,
+                    backgroundColor: step == mic.step ? colors.onSurface : null,
+                    foregroundColor: step == mic.step
+                        ? colors.surface
+                        : colors.onSurface,
+                  ),
+                  onPressed: () => mic.countBy(step),
+                  child: Semantics(
+                    selected: step == mic.step,
+                    child: Text(step == 1 ? 'Ones' : 'Tens'),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _CountButton extends StatelessWidget {
   const _CountButton({
+    required this.step,
     required this.size,
     required this.onPressed,
     required this.feedback,
   });
+  final int step;
   final double size;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   final bool feedback;
 
   @override
@@ -273,7 +336,21 @@ class _CountButton extends StatelessWidget {
           elevation: 4,
           shadowColor: const Color(0xff993009),
         ),
-        child: Icon(Icons.add, size: size * .48, semanticLabel: 'Add one'),
+        child: step == 1
+            ? Icon(Icons.add, size: size * .48, semanticLabel: 'Add one')
+            : FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '+10',
+                  semanticsLabel: 'Add ten',
+                  textScaler: TextScaler.noScaling,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: size * .24,
+                    letterSpacing: -1,
+                  ),
+                ),
+              ),
       ),
     );
   }

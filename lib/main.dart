@@ -105,6 +105,12 @@ class _CounterState extends State<_Counter> {
     unawaited(_save());
   }
 
+  void _adjust(int direction) {
+    if (direction == 1 && !_mic.canAdd) return;
+    final next = _count! + _mic.step * direction;
+    _change(next < 0 ? 0 : next);
+  }
+
   Future<void> _receive(MethodCall call) async {
     if (call.method == 'disarmed') {
       setState(() {
@@ -114,8 +120,9 @@ class _CounterState extends State<_Counter> {
     } else if (call.method == 'adjust' && _enabled && _count != null) {
       // The side keys must not change the tally behind a dialog.
       if (ModalRoute.isCurrentOf(context) != true) return;
-      final step = call.arguments;
-      if (step is int && (step == 1 || step == -1)) _change(_count! + step);
+      final direction = call.arguments;
+      if (direction is int && (direction == 1 || direction == -1))
+        _adjust(direction);
     }
   }
 
@@ -190,8 +197,8 @@ class _CounterState extends State<_Counter> {
           builder: (_, _) => CounterControls(
             mic: _mic,
             count: _count!,
-            onAdd: () => _change(_count! + 1),
-            onSubtract: _count == 0 ? null : () => _change(_count! - 1),
+            onAdd: _mic.canAdd ? () => _adjust(1) : null,
+            onSubtract: _count == 0 ? null : () => _adjust(-1),
             onReset: _count == 0 ? null : _reset,
             onRetry: _unsaved ? _save : null,
             volume: _enabled,

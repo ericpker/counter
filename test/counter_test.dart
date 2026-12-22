@@ -71,6 +71,53 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets(
+    'tens change tap and volume together, stop at zero and reset to ones on launch',
+    (tester) async {
+      saved = 6;
+      await open(tester);
+      await tester.tap(find.text('Tens'));
+      await tester.pumpAndSettle();
+      expect(saved, 6);
+      await tester.tap(find.text('+10'));
+      await tester.pumpAndSettle();
+      expect(saved, 16);
+      await switchMode(tester);
+      await fromAndroid(tester, 'adjust', 1);
+      expect(saved, 26);
+      await tester.tap(find.text('Subtract ten'));
+      await tester.pumpAndSettle();
+      expect(saved, 16);
+      await fromAndroid(tester, 'adjust', -1);
+      expect(saved, 6);
+      await fromAndroid(tester, 'adjust', -1);
+      expect(saved, 0);
+      await fromAndroid(tester, 'adjust', 1);
+      await tester.pumpWidget(const SizedBox());
+      await open(tester);
+      expect(saved, 10);
+      await add(tester);
+      expect(saved, 11);
+    },
+  );
+
+  testWidgets('adding tens cannot wrap the saved Android integer', (
+    tester,
+  ) async {
+    saved = 0x7fffffffffffffff - 4;
+    await open(tester);
+    await tester.tap(find.text('Tens'));
+    await tester.pumpAndSettle();
+    await switchMode(tester);
+    await fromAndroid(tester, 'adjust', 1);
+    expect(saved, 0x7fffffffffffffff - 4);
+    await fromAndroid(tester, 'adjust', -1);
+    expect(saved, 0x7fffffffffffffff - 14);
+    await tester.tap(find.text('+10'));
+    await tester.pumpAndSettle();
+    expect(saved, 0x7fffffffffffffff - 4);
+  });
+
   testWidgets('touch and volume share a total, focus loss returns control', (
     tester,
   ) async {
