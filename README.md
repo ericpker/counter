@@ -17,19 +17,21 @@ For live microphone input, choose **Sounds** or **Speech** and press **Start lis
 
 - **Sounds** adds one for each distinct burst. Try four taps with a short pause between them. A steady tone counts once. Noise, echoes and connected syllables can affect the result. Audio levels are processed on the device. Counter keeps no recording.
 - **Speech** listens for one phrase in English, then stops. Say “one two three four” to set the total to 4, or “twenty one” to set it to 21. **Undo** restores the previous total. A manual change cancels pending speech. Names, commands, zero and unrecognized phrases leave the count alone. The trial supports 1–99. Recognition can join digits, so check the result.
-- Live speech recognition may send audio to a device or browser service. Android requests offline recognition when possible. For on-device processing in the browser, use **Sounds** for distinct noises or **Record or open audio** for spoken counts.
+- Live speech recognition may send audio to a device or browser service. Android requests offline recognition when possible. For on-device processing in the browser, use **Sounds** for distinct noises or **Speech → Record** for spoken counts.
 
 ### Record or open audio
 
-On the [website](https://ericpker.github.io/counter/), choose **Speech → Record or open audio**. This works independently of keyboard dictation and the browser’s live speech service.
+On the [website](https://ericpker.github.io/counter/), choose **Speech**. Recording and opening a file work independently of keyboard dictation and the browser’s live speech service.
 
 1. Tap **Record**, say “twenty one” and tap **Stop**. Capture ends after 15 seconds. Or use **Open file** for an existing audio clip up to 30 seconds and 5 MB. Opening a file needs no mic access.
-2. Play the clip to check it. To keep a new recording for later, choose **Save recording** before closing, discarding or setting the total. Otherwise the recording stays in memory only while the dialog is open. The browser chooses the recording format. Try a WAV file if a different device cannot decode it.
-3. Tap **Read count**. Check the words and the proposed number, then tap **Set to 21**. A sequence such as “one two three four” proposes 4. **Undo** restores the earlier tally. If the preview looks wrong, close it and type the count or try another recording.
+2. On first use, tap **Download and read** to enable local recognition. Later clips open directly in the preview. Check the words and tap **Set to 21**. A sequence such as “one two three four” proposes 4. **Undo** restores the earlier tally.
+3. If the preview looks wrong, choose **Record again** or **Choose another**. You can also close the dialog and type the count.
 
-Only **Read count** downloads speech tools, about **44 MB** on first use. Counter requests a [Vosk browser runtime](https://www.npmjs.com/package/@lichess-org/vosk-browser/v/0.0.3) from jsDelivr and a [packaged copy](https://huggingface.co/Andesprit/vosk-small) of the [small US English model](https://alphacephei.com/vosk/models) from Hugging Face. The browser checks the files against pinned hashes. These hosts see download requests. Your clip and recognized words stay on the device. There is no API key or per-count fee.
+**Saving is optional.** To keep a clip, tap **Save recording** before closing, recording again or setting the total. Otherwise the recording stays in memory only while the dialog is open. The browser chooses the recording format. Try a WAV file if a different device cannot decode it.
 
-The browser can cache the runtime and keep the model in IndexedDB. A new browser, private browsing, limited storage or cleared site data can require another download. The model needs WebAssembly and enough memory. If loading fails, you can still save a recording or type the number. This experiment targets short English counts from 1 to 99. It can confuse similar sounds such as “eighteen” and “eighty”.
+**Download and read** requests about **44 MB** on first use. Counter gets a [Vosk browser runtime](https://www.npmjs.com/package/@lichess-org/vosk-browser/v/0.0.3) from jsDelivr and a [packaged copy](https://huggingface.co/Andesprit/vosk-small) of the [small US English model](https://alphacephei.com/vosk/models) from Hugging Face. The browser checks the files against pinned hashes. These hosts see download requests. Your clip and recognized words stay on the device. There is no API key or per-count fee.
+
+Counter remembers a successful setup on this browser. It can reuse the cached runtime and the model in IndexedDB. If the model is missing, Counter asks before downloading it again. The runtime may need a connection if its browser cache expires. WebAssembly, storage and enough memory are required. If recognition fails, you can still save a recording or type the number. This experiment targets short English counts from 1 to 99. It can confuse similar sounds such as “eighteen” and “eighty”.
 
 ### Keyboard dictation
 
@@ -103,7 +105,7 @@ node test/browser.mjs
 
 For Firefox, install it with `node node_modules/playwright/cli.js install firefox` and run `node test/browser.mjs --firefox`. The browser tests use a temporary loopback address, synthetic sound, a working audio output (a silent sink works) and simulated speech results. They exercise recording, download, file selection and decoding on the served site and portable file without downloading a model.
 
-For a separate model check, open a short synthetic English WAV saying “twenty one” in **Record or open audio**. Check in browser network tools that external downloads begin only on **Read count** and contain no audio. Confirm 21 and undo. Repeat with silence and check the tally stays unchanged.
+For a separate model check, use **Speech → Open file** with a short synthetic English WAV saying “twenty one”. In a fresh profile check that external requests begin only on **Download and read** and carry no audio. Confirm 21 and undo. Reload and reopen the file. Check the preview appears automatically. Repeat with silence and check the tally stays unchanged.
 
 ## Phone checks
 
@@ -112,4 +114,4 @@ For a separate model check, open a short synthetic English WAV saying “twenty 
 3. In each client, start **Sounds** and make four separated taps. Try a continuous sound. Stop and verify the microphone indicator clears. Try denial, retry and switching away while listening.
 4. In the app or a supported browser, try **Speech** with “one two three four”, check for 4 and tap Undo. Confirm you can cancel before a result, adjust manually and see Stop in portrait and landscape.
 5. In Firefox for Android, try [keyboard dictation](#keyboard-dictation). The tally should stay unchanged until you confirm. Verify **Undo**, then switch to **Sounds**.
-6. Try [Record or open audio](#record-or-open-audio). Save a count, close the dialog, reopen the file and read it. Check mic release, download time, preview and Undo. Try switching apps during recording and canceling a read.
+6. Try [Speech → Record](#record-or-open-audio). Save a count, close the dialog, reopen the file and read it. Check mic release, first download, automatic preview on the next clip and Undo. Try switching apps during recording and canceling a read.

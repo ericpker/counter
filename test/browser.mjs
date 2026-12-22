@@ -151,7 +151,10 @@ function installClipEngine() {
     window.Worker = class {
         constructor() { window.engine = this; }
         postMessage(message) {
-            if (message.action === 'load') this.onmessage({ data: { event: 'load' } });
+            if (message.action === 'load') {
+                const event = window.reading === 'missing' ? 'missingModel' : 'load';
+                this.onmessage({ data: { event } });
+            }
             if (message.action === 'audioChunk') {
                 window.hasSamples = message.sampleRate === 16000 && message.data.some(v => Math.abs(v) > 1000);
             }
@@ -169,17 +172,17 @@ async function checkRecording(page, url) {
     await page.addInitScript(installClipEngine);
     await page.goto(url);
     await page.tap('#add');
-    assert.ok(await page.isHidden('#openClip'));
+    assert.ok(await page.isHidden('#clipTools'));
     await page.tap('[data-mode=speech]');
-    const clips = page.getByRole('button', { name: 'Record or open audio' });
-    assert.ok(await clips.isVisible(), 'Speech needs a way to record or choose audio without the keyboard');
+    const record = page.getByRole('button', { name: 'Record', exact: true });
+    assert.ok(await record.isVisible(), 'Start a recording directly from Speech');
+    assert.equal(await page.evaluate(() => window.calls), 0);
     await page.tap('#listen');
-    await clips.tap();
+    await page.evaluate(() => { window.fakeGet = 'deny'; });
+    await record.tap();
     await page.evaluate(() => window.requests[0].send('nine'));
     assert.ok(await page.evaluate(() => window.requests[0].aborted));
-    assert.equal(await page.evaluate(() => window.calls), 0);
-    await page.evaluate(() => { window.fakeGet = 'deny'; });
-    await page.tap('#record');
+    assert.equal(await page.evaluate(() => window.calls), 1);
     assert.match(await page.textContent('#clipStatus'), /blocked/);
     assert.ok(await page.isEnabled('#openAudio'));
 
@@ -206,12 +209,13 @@ async function checkRecording(page, url) {
     await page.keyboard.press('Escape');
     assert.equal(await page.getAttribute('#playback', 'src'), null);
 
-    await clips.tap();
     const chooser = page.waitForEvent('filechooser');
-    await page.tap('#openAudio');
-    await (await chooser).setFiles({ name: saved.suggestedFilename(), mimeType: 'audio/' +
-        saved.suggestedFilename().split('.').pop(), buffer });
+    await page.tap('#chooseClip');
+    const clip = { name: saved.suggestedFilename(), mimeType: 'audio/' +
+        saved.suggestedFilename().split('.').pop(), buffer };
+    await (await chooser).setFiles(clip);
     assert.ok(await page.isHidden('#saveAudio'));
+    assert.match(await page.textContent('#downloadInfo'), /44 MB/);
     await page.evaluate(() => { window.reading = 'pending'; });
     await page.tap('#readClip');
     await page.waitForFunction(() => window.hasSamples);
@@ -234,34 +238,51 @@ async function checkRecording(page, url) {
     assert.equal(await page.textContent('#total'), '21');
     await page.tap('#undo');
     assert.equal(await page.textContent('#total'), '1');
+    // A successful first download enables future previews, never automatic tally changes.
+    await page.reload();
+    await page.tap('[data-mode=speech]');
+    assert.equal(await page.evaluate(() => window.downloads), 0);
+    await page.evaluate(() => { window.reading = 'one two three four'; });
+    await page.setInputFiles('#audioFile', clip);
+    await page.waitForSelector('#setClip:visible');
+    assert.equal(await page.textContent('#setClip'), 'Set to 4');
+    assert.equal(await page.textContent('#total'), '1');
+    assert.equal(await page.evaluate(() => window.calls), 0);
+    await page.tap('#closeClip');
+    assert.equal(await page.textContent('#total'), '1');
+    await page.evaluate(() => { window.reading = 'missing'; });
+    await page.setInputFiles('#audioFile', clip);
+    await page.waitForFunction(() => document.querySelector('#clipStatus').textContent.includes('missing'));
+    assert.ok(await page.isVisible('#downloadInfo'));
+    assert.equal(await page.textContent('#readClip'), 'Download and read');
+    assert.ok(await page.isHidden('#setClip'));
+    assert.equal(await page.textContent('#total'), '1');
 }
 
 async function checkRecordingInterrupted(page, url) {
     await page.addInitScript(installTestInputs);
     await page.goto(url);
     await page.tap('[data-mode=speech]');
-    await page.tap('#openClip');
     await page.evaluate(() => { window.fakeGet = 'delay'; });
-    await page.tap('#record');
+    await page.tap('#recordClip');
     await page.waitForFunction(() => window.resolveMic);
     await page.tap('#closeClip');
     await page.evaluate(() => window.resolveMic());
     await page.waitForFunction(() => window.tracks[0].readyState === 'ended');
     await page.evaluate(() => { window.testAudio.close(); window.fakeGet = 'ready'; });
-    await page.tap('#openClip');
-    await page.tap('#record');
+    await page.tap('#recordClip');
     await page.waitForSelector('#record[data-active]');
+    assert.ok(await page.isVisible('#record:focus'));
     await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
     assert.equal(await page.evaluate(() => window.tracks.at(-1).readyState), 'ended');
     await page.evaluate(() => window.testAudio.close());
-    await page.tap('#openClip');
     assert.ok(await page.isHidden('#saveAudio'));
     await page.setInputFiles('#audioFile', { name: 'empty.wav', mimeType: 'audio/wav', buffer: Buffer.alloc(0) });
     assert.match(await page.textContent('#clipStatus'), /nonempty/);
     assert.ok(await page.isHidden('#readClip'));
     await page.tap('#closeClip');
     await page.tap('[data-mode=sounds]');
-    assert.ok(await page.isHidden('#openClip'));
+    assert.ok(await page.isHidden('#clipTools'));
     assert.equal(await page.textContent('#total'), '0');
 }
 
@@ -433,7 +454,8 @@ async function checkSmallScreens(page, url) {
         await page.goto(url);
         await page.click('[data-mode=speech]');
         await inView('#listen');
-        await inView('#openClip');
+        await inView('#recordClip');
+        await inView('#chooseClip');
         await page.click('#listen');
         await inView('#listen');
         await page.evaluate(() => window.requests[0].send('four'));

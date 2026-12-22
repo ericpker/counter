@@ -41,13 +41,17 @@ async function asset(name, integrity, signal) {
 
 // Vosk uses the model URL as its IndexedDB cache key. Give its module a valid URL base
 // even on file:// (blob:null/…), and restrict its fetches to the two pinned inputs.
-function workerSource(script, wasmUrl) {
+function workerSource(script, wasmUrl, download) {
     const options = { integrity: modelHash, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' };
     const setup = `
         const location = new URL(${JSON.stringify(model)});
         const fetch = url => {
             if (url === ${JSON.stringify(wasmUrl)}) return self.fetch(url);
             if (url !== location.href) throw Error('Unexpected model URL');
+            if (!${download}) {
+                self.postMessage({ event: 'missingModel' });
+                throw Error('Model no longer cached');
+            }
             return self.fetch(url, ${JSON.stringify(options)});
         };
     `;
@@ -60,6 +64,7 @@ function recognize(worker, wasmUrl, samples, signal, progress) {
         worker.onerror = worker.onmessageerror = () => reject(Error('Worker failed'));
         worker.onmessage = ({ data }) => {
             if (data?.event === 'error') return reject(Error('Recognition failed'));
+            if (data?.event === 'missingModel') return resolve(null);
             if (data?.event === 'load') {
                 progress('Reading count…');
                 const recognizerId = 'count';
@@ -74,7 +79,7 @@ function recognize(worker, wasmUrl, samples, signal, progress) {
     });
 }
 
-export async function readCount(clip, signal, progress) {
+export async function readCount(clip, { signal, progress, download }) {
     const samples = await samplesFrom(clip);
     signal.throwIfAborted();
     if (!window.Worker || !window.WebAssembly || !('integrity' in Request.prototype)) {
@@ -89,7 +94,7 @@ export async function readCount(clip, signal, progress) {
         ]);
         signal.throwIfAborted();
         wasmUrl = URL.createObjectURL(new Blob([wasm], { type: 'application/wasm' }));
-        scriptUrl = URL.createObjectURL(workerSource(script, wasmUrl));
+        scriptUrl = URL.createObjectURL(workerSource(script, wasmUrl, download));
         worker = new Worker(scriptUrl, { type: 'module' });
         return await recognize(worker, wasmUrl, samples, signal, progress);
     } catch {

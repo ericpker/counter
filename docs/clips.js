@@ -8,7 +8,7 @@ function recordingName(type) {
     return 'counter.' + (extensions[format] || 'audio');
 }
 
-export function setupClips(confirm) {
+export function setupClips(confirm, stopLive) {
     const el = id => document.getElementById(id);
     const dialog = el('clip');
     const record = el('record');
@@ -18,6 +18,7 @@ export function setupClips(confirm) {
     const audio = el('playback');
     const save = el('saveAudio');
     const discard = el('discardClip');
+    const info = el('downloadInfo');
     const read = el('readClip');
     const set = el('setClip');
     const canRecord = Boolean(window.isSecureContext && navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
@@ -27,6 +28,22 @@ export function setupClips(confirm) {
     let timeout;
     let clip;
     let number;
+
+    // This hint survives reloads. The worker still checks the actual cache before a large download.
+    const modelKey = 'counter.english.v1';
+    let enabled = false;
+    try {
+        enabled = localStorage.getItem(modelKey) === 'ready';
+    } catch { /* Temporary browser session. */ }
+
+    function rememberModel(ready) {
+        if (enabled === ready) return;
+        enabled = ready;
+        try {
+            if (ready) localStorage.setItem(modelKey, 'ready');
+            else localStorage.removeItem(modelKey);
+        } catch { /* Keep the preference in this page only. */ }
+    }
 
     function stopRecording(message) {
         mic?.stop();
@@ -42,7 +59,10 @@ export function setupClips(confirm) {
         clearTimeout(timeout);
         job?.abort();
         job = null;
-        read.textContent = 'Read count';
+        info.hidden = enabled;
+        read.textContent = enabled ? 'Read count' : 'Download and read';
+        if (enabled) read.removeAttribute('aria-describedby');
+        else read.setAttribute('aria-describedby', 'downloadInfo');
         status.textContent = message;
     }
 
@@ -76,15 +96,16 @@ export function setupClips(confirm) {
             save.href = audio.src;
             save.download = recordingName(blob.type);
         }
-        discard.textContent = recorded ? 'Discard' : 'Choose another';
+        discard.textContent = recorded ? 'Record again' : 'Choose another';
         el('clipSource').hidden = true;
         el('clipPreview').hidden = read.hidden = false;
         status.textContent = recorded ? 'Save a copy to keep it after closing.' : '';
         read.focus();
+        if (enabled) readAudio();
     }
 
-    record.addEventListener('click', () => {
-        if (document.hidden || !dialog.open || clip) return;
+    function toggleRecording() {
+        if (!canRecord || document.hidden || !dialog.open || clip) return;
         if (mic) {
             if (!record.hasAttribute('data-active')) return stopRecording('Canceled.');
             record.disabled = true;
@@ -107,12 +128,27 @@ export function setupClips(confirm) {
             },
         });
         mic.start('record');
+    }
+    el('recordClip').addEventListener('click', () => {
+        stopLive();
+        clear();
+        dialog.showModal();
+        toggleRecording();
+        (canRecord ? record : open).focus();
     });
+    el('chooseClip').addEventListener('click', () => {
+        stopLive();
+        file.click();
+    });
+    record.addEventListener('click', toggleRecording);
     open.addEventListener('click', () => file.click());
     file.addEventListener('change', () => {
         const selected = file.files[0];
         file.value = '';
-        if (selected) preview(selected, false);
+        if (!selected || el('clipTools').hidden) return;
+        clear();
+        if (!dialog.open) dialog.showModal();
+        preview(selected, false);
     });
     audio.addEventListener('error', () => {
         if (clip && audio.error && !job && number === null) {
@@ -127,7 +163,7 @@ export function setupClips(confirm) {
         }
     });
 
-    read.addEventListener('click', async () => {
+    async function readAudio() {
         if (job) return stopReading('Canceled. Your clip is still here.');
         if (!clip || document.hidden) return;
         audio.pause();
@@ -136,10 +172,16 @@ export function setupClips(confirm) {
         read.textContent = 'Cancel';
         status.textContent = 'Checking audio…';
         try {
-            const text = await readCount(clip, request.signal, message => {
-                if (!request.signal.aborted) status.textContent = message;
+            const text = await readCount(clip, {
+                signal: request.signal,
+                download: !enabled,
+                progress(message) {
+                    if (!request.signal.aborted) status.textContent = message;
+                },
             });
             if (request.signal.aborted) return;
+            rememberModel(text !== null);
+            if (text === null) return stopReading('The saved model is missing. Download it again to continue.');
             number = spokenTotal(text);
             if (number === null) {
                 stopReading('No clear count. Try a short English number from 1 to 99.');
@@ -153,7 +195,8 @@ export function setupClips(confirm) {
         } catch (error) {
             if (!request.signal.aborted) stopReading(error.message);
         }
-    });
+    }
+    read.addEventListener('click', readAudio);
     set.addEventListener('click', () => {
         if (number === null || !dialog.open || document.hidden) return;
         const result = number;
@@ -161,8 +204,13 @@ export function setupClips(confirm) {
         confirm(result);
     });
     discard.addEventListener('click', () => {
+        if (save.hidden) {
+            file.click();
+            return;
+        }
         clear();
-        (canRecord ? record : open).focus();
+        toggleRecording();
+        record.focus();
     });
     function close() {
         clear();
@@ -182,8 +230,4 @@ export function setupClips(confirm) {
     window.addEventListener('pagehide', () => {
         if (dialog.open) close();
     });
-    return () => {
-        clear();
-        dialog.showModal();
-    };
 }

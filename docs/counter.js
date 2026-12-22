@@ -8,7 +8,7 @@ const subtract = byId('subtract');
 const reset = byId('reset');
 const total = byId('total');
 const dialog = byId('resetDialog');
-const openClip = byId('openClip');
+const clipTools = byId('clipTools');
 const clip = byId('clip');
 const methods = document.querySelectorAll('[data-mode]');
 const mic = byId('mic');
@@ -23,7 +23,7 @@ const undo = byId('undo');
 const level = byId('level');
 const storage = byId('storage');
 const key = 'counter.total.v1';
-const typingGuide = 'Tap the field to type or use your keyboard’s mic. Check the last number (1–99) before setting it.';
+const typingGuide = 'Record, type or use your keyboard’s mic. Check the last number (1–99).';
 const dictationHelp = /Android/i.test(navigator.userAgent)
     ? 'Type or dictate 1–99. For Gboard, check Android Settings → Apps → Gboard → Permissions → Microphone.'
     : 'Type or dictate 1–99. Check your keyboard’s mic access and voice typing settings.';
@@ -128,7 +128,6 @@ function showControls(useKeyboard = false) {
     const reason = unavailable(mode);
     const typing = mode === 'speech' && (useKeyboard || Boolean(reason));
     keyboard.hidden = mode !== 'speech' || Boolean(reason);
-    openClip.hidden = mode !== 'speech';
     keyboard.textContent = typing ? 'Use browser mic' : 'Use keyboard';
     dictate.hidden = !typing;
     listen.hidden = typing || Boolean(reason);
@@ -152,6 +151,7 @@ function choose(next) {
     previous = null;
     undo.hidden = true;
     mode = next;
+    clipTools.hidden = mode !== 'speech';
     for (const button of methods) button.setAttribute('aria-pressed', button.dataset.mode === mode);
     mic.hidden = mode === 'tap';
     if (mic.hidden) dictate.hidden = true;
@@ -203,10 +203,8 @@ dialog.addEventListener('close', () => {
 });
 for (const button of methods) button.addEventListener('click', () => choose(button.dataset.mode));
 listen.addEventListener('click', () => session ? stop() : start());
-const showClips = setupClips(confirmTotal);
-openClip.addEventListener('click', () => {
+setupClips(confirmTotal, () => {
     if (session) stop();
-    showClips();
 });
 keyboard.addEventListener('click', () => {
     stop();

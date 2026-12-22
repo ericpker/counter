@@ -138,10 +138,14 @@ output {
 .feedback { flex-wrap: wrap; }
 #status:empty { display: none; }
 #status:not(:empty) { font-weight: 650; margin-top: .4rem; }
-#undo, #keyboard, #openClip, #saveAudio { color: var(--rust); text-decoration: underline; }
-#keyboard, #openClip { padding-inline: .25rem; }
-.feedback:has(#openClip:not([hidden])) { row-gap: 0; }
-#keyboard:not([hidden]) + #openClip { flex-basis: 100%; justify-content: flex-start; }
+#undo, #keyboard, #saveAudio { color: var(--rust); text-decoration: underline; }
+#keyboard { padding-inline: .25rem; }
+.feedback:has(#clipTools:not([hidden])) { row-gap: .2rem; margin-top: .45rem; }
+#clipTools { display: flex; gap: .6rem; flex: 1 0 auto; }
+#clipTools button { flex: 1 1 0; background: var(--panel); gap: .3rem; font-size: .92rem; padding-inline: .4rem; white-space: nowrap; }
+#clipTools svg { width: 1rem; height: 1rem; }
+#recordClip svg { color: var(--rust); }
+#keyboard:not([hidden]) + #clipTools { flex-basis: 100%; }
 #level { width: 5rem; height: 1rem; margin-top: .4rem; }
 #listen { min-width: 11rem; white-space: nowrap; }
 #listen[data-active], #record[data-active] { background: var(--orange); color: #23201d; }
@@ -176,12 +180,12 @@ form div { justify-content: end; }
 #clipSource { margin-top: 1rem; }
 #clipPreview { margin-top: .5rem; }
 #clip:has(#clipPreview:not([hidden])) #clipGuide,
-#clip:has(#setClip:not([hidden])) #downloadInfo,
 #clip:has(#record[data-active]) #clipLimits { display: none; }
 .clipActions { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
 #clipSource .clipActions { margin-bottom: .8rem; }
 #clipSource button { flex: auto; }
 #openAudio { background: var(--panel); }
+#openAudio:disabled { display: none; }
 #playback { display: block; width: 100%; }
 #saveAudio { display: flex; align-items: center; min-height: 48px; font-weight: 600; }
 #discardClip { padding-inline: .3rem; }
@@ -237,10 +241,14 @@ form div { justify-content: end; }
     main { padding-inline: .8rem; }
     .choices button { flex-direction: column; gap: .1rem; line-height: 1.2; }
     .choices { border-radius: 1.7rem; }
+    #clipPreview .clipActions { font-size: .9rem; gap: .25rem; }
+    #discardClip { padding-inline: 0; }
 }
 @media (width < 410px) {
-    .feedback:has(#keyboard:not([hidden])) { column-gap: .25rem; }
-    .feedback:has(#keyboard:not([hidden])) button { padding-inline: .25rem; font-size: .9rem; min-width: 48px; }
+    .feedback:has(#clipTools:not([hidden])) { column-gap: .25rem; }
+    .feedback:has(#clipTools:not([hidden])) button { padding-inline: .25rem; font-size: .9rem; min-width: 48px; }
+    #status:not(:empty) ~ #keyboard[hidden] + #clipTools svg { display: none; }
+    #status:not(:empty) ~ #clipTools { gap: .25rem; }
 }
 @media (prefers-reduced-motion: reduce) {
     button { transition: none; }

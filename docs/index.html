@@ -55,7 +55,17 @@
             <p id="status" role="status"></p>
             <button id="undo" hidden>Undo</button>
             <button id="keyboard" hidden>Use keyboard</button>
-            <button id="openClip" aria-haspopup="dialog" hidden>Record or open audio</button>
+            <div id="clipTools" hidden>
+              <button id="recordClip" aria-haspopup="dialog">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="currentColor"/></svg>
+                Record
+              </button>
+              <button id="chooseClip">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5h7l2 3h9v11Z"/></svg>
+                Open file
+              </button>
+              <input id="audioFile" type="file" accept="audio/*,.webm,.ogg,.wav,.m4a,.mp3" hidden>
+            </div>
             <meter id="level" aria-label="Sound level" min="0" max="1" value="0" hidden></meter>
           </div>
         </div>
@@ -90,7 +100,6 @@
       <div class="clipActions">
         <button id="record" class="strong">Record</button>
         <button id="openAudio">Open file</button>
-        <input id="audioFile" type="file" accept="audio/*,.webm,.ogg,.wav,.m4a,.mp3" hidden>
       </div>
       <p id="clipLimits">Record up to 15 seconds or open a clip up to 30 seconds and 5 MB.</p>
     </div>
@@ -100,7 +109,7 @@
         <a id="saveAudio" download>Save recording</a>
         <button id="discardClip">Discard</button>
       </div>
-      <p id="downloadInfo">First use downloads about 44 MB from jsDelivr and Hugging Face. Audio stays on this device.</p>
+      <p id="downloadInfo">Download 44 MB from jsDelivr and Hugging Face to read this and future clips automatically. Audio stays on this device.</p>
     </div>
     <p id="clipStatus" role="status"></p>
     <button id="readClip" class="strong" aria-describedby="downloadInfo" hidden>Read count</button>
