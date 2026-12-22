@@ -41,8 +41,11 @@ function group(words, start, thousands = 0) {
 
 const literal = /^[1-9]\d{0,5}$/;
 function runLength(values) {
+    if (values.length < 2) return values.length;
+    const step = values[1] - values[0];
+    if (step !== 1 && step !== 10) return 1;
     let length = 1;
-    while (length < values.length && values[length] === values[length - 1] + 1) length++;
+    while (length < values.length && values[length] === values[length - 1] + step) length++;
     return length;
 }
 

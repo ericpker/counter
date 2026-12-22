@@ -70,6 +70,8 @@
     {"text":" Twenty-ONE, twenty two! ", "values":[21,22]},
     {"text":"ninety-nine one hundred one hundred and one", "values":[99,100,101]},
     {"text":"98, 99,100", "values":[98,99,100]},
+    {"text":"90,100,110", "values":[90,100,110]},
+    {"text":"100,110", "values":[100110], "split":{"last":110,"source":"100,110","digits":false}},
     {"text":"1,234", "values":[1234]},
     {"text":"99,100…", "values":[99100], "split":{"last":100,"source":"99,100","digits":false}},
     {"text":"1234", "values":[1234], "split":{"last":4,"source":"1234","digits":true}},
@@ -102,6 +104,20 @@
     {"text":"999999 1", "last":1, "alternative":null, "notice":"After 999999"},
     {"text":"1234", "last":1234, "alternative":4, "notice":"separate digits"},
     {"text":"123", "last":123, "alternative":3, "notice":"separate digits"}
+  ],
+  "tens": [
+    {"text":"ten twenty thirty", "last":30},
+    {"text":"ten", "last":10},
+    {"text":"6", "last":6},
+    {"text":"6 16 26", "last":26},
+    {"text":"ninety one hundred one hundred and ten", "last":110},
+    {"text":"90, 100,110", "last":110},
+    {"text":"90,100,110", "last":110},
+    {"text":"90,100", "last":90100, "alternative":100, "notice":"separate counts"},
+    {"text":"10 20 40", "last":40, "alternative":30, "notice":"Counting by tens would give 30"},
+    {"text":"80,90,90,100", "last":100, "alternative":110, "notice":"After 90, expected 100 but got 90"},
+    {"text":"10 11 30", "last":30, "notice":"After 10, expected 20 but got 11"},
+    {"text":"999990 10", "last":10, "notice":"After 999990"}
   ],
   "sounds": [
     {"case":"four separate sounds", "runs":[[12,0],[5,0.1],[17,0],[6,0.35],[20,0],[5,0.2],[14,0],[4,0.1]], "count":4},

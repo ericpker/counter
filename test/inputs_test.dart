@@ -61,6 +61,42 @@ void main() {
     sequence.clear();
     expect(sequence.read('20 21')!.warning, isNull);
   });
+  test('tens check the interval without scaling spoken numbers', () {
+    final sequence = CountSequence(parseEnglish);
+    expect(sequence.step, 1);
+    sequence.step = 10;
+    for (final item in fixtures['tens'] as List<dynamic>) {
+      final sample = item as Map<String, dynamic>;
+      final text = sample['text'] as String;
+      final reading = sequence.read(text)!;
+      expect(reading.last, sample['last'], reason: text);
+      expect(reading.alternative, sample['alternative'], reason: text);
+      final notice = sample['notice'];
+      expect(
+        reading.warning,
+        notice == null ? isNull : contains(notice),
+        reason: text,
+      );
+    }
+  });
+  test('tens continue across clips until the step changes', () {
+    final sequence = CountSequence(parseEnglish)..step = 10;
+    sequence.accept(sequence.read('90')!, 90);
+    sequence.accept(sequence.read('100')!, 100);
+    sequence.step = 10;
+    expect(sequence.read('110 120')!.warning, isNull);
+    final jump = sequence.read('120 130')!;
+    expect(jump.alternative, 120);
+    sequence.accept(jump, 120);
+    expect(sequence.read('130')!.warning, isNull);
+    expect(() => sequence.step = 2, throwsArgumentError);
+    expect(sequence.read('140')!.alternative, 130);
+    sequence.step = 1;
+    expect(sequence.read('1 2')!.warning, isNull);
+    sequence.accept(sequence.read('1 2')!, 2);
+    sequence.step = 10;
+    expect(sequence.read('10 20')!.warning, isNull);
+  });
   test('only an expected next number resolves a split automatically', () {
     final sequence = CountSequence(parseEnglish);
     sequence.accept(sequence.read('121 122')!, 122);

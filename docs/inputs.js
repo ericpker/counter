@@ -26,14 +26,16 @@ function splitWarning({ source, digits, last }) {
     return 'Is ' + source + ' one number? As separate ' + kind + ' it ends at ' + last + '.';
 }
 
-function sequenceWarning(previous, heard, last, alternative) {
-    const message = 'After ' + previous + ', expected ' + (previous + 1) + ' but got ' +
+function sequenceWarning(previous, heard, last, alternative, step) {
+    const unit = step === 10 ? 'tens' : 'ones';
+    const message = 'After ' + previous + ', expected ' + (previous + step) + ' but got ' +
         heard + '. Last number was ' + last + '.';
-    return alternative === null ? message : message + ' Counting by ones would give ' + alternative + '.';
+    return alternative === null ? message : message + ' Counting by ' + unit + ' would give ' + alternative + '.';
 }
 
 // Only confirmed results can establish continuity between short recordings.
 export class CountSequence {
+    #step = 1;
     last = null;
     running = false;
 
@@ -43,13 +45,24 @@ export class CountSequence {
         this.parse = parse;
     }
 
+    get step() {
+        return this.#step;
+    }
+
+    set step(value) {
+        if (value !== 1 && value !== 10) throw new RangeError('Choose 1 or 10.');
+        if (value !== this.#step) this.clear();
+        this.#step = value;
+    }
+
     clear() {
         this.last = null;
         this.running = false;
     }
 
     accept(reading, value) {
-        this.running = reading.size > 1 || value === reading.alternative || (this.last !== null && value === this.last + 1);
+        this.running = reading.size > 1 || value === reading.alternative ||
+            (this.last !== null && value === this.last + this.step);
         this.last = value;
     }
 
@@ -61,18 +74,19 @@ export class CountSequence {
         if (split && (values.length !== 1 || !isSpokenCount(split.last))) return null;
         const last = values.at(-1);
         const result = { last, size: values.length, warning: null, alternative: null };
-        if (split && !(this.running && last === this.last + 1)) {
+        if (split && !(this.running && last === this.last + this.step)) {
             result.alternative = split.last;
             result.warning = splitWarning(split);
             return result;
         }
 
-        const before = this.running ? this.last : values[0] - 1;
-        const mismatch = values.findIndex((n, index) => n !== before + index + 1);
+        const before = this.running ? this.last : values[0] - this.step;
+        const mismatch = values.findIndex((n, index) => n !== before + (index + 1) * this.step);
         if (mismatch !== -1) {
-            const projected = before + values.length;
+            const projected = before + values.length * this.step;
             if (projected !== last && projected <= maxSpokenCount) result.alternative = projected;
-            result.warning = sequenceWarning(before + mismatch, values[mismatch], last, result.alternative);
+            result.warning = sequenceWarning(before + mismatch * this.step, values[mismatch], last,
+                result.alternative, this.step);
         }
         return result;
     }

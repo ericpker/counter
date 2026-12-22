@@ -44,6 +44,39 @@ test('only accepted counts establish a run between clips', () => {
     assert.equal(sequence.read('20 21').warning, null);
 });
 
+test('counting by tens checks the interval without scaling spoken numbers', () => {
+    const sequence = new CountSequence(english.parse);
+    assert.equal(sequence.step, 1);
+    sequence.step = 10;
+    for (const { text, last, alternative = null, notice } of samples.tens) {
+        const reading = sequence.read(text);
+        assert.equal(reading?.last, last, text);
+        assert.equal(reading.alternative, alternative, text);
+        if (notice) assert.ok(reading.warning?.includes(notice), text);
+        else assert.equal(reading.warning, null, text);
+    }
+});
+
+test('tens continue across clips and changing steps clears the previous run', () => {
+    const sequence = new CountSequence(english.parse);
+    sequence.step = 10;
+    sequence.accept(sequence.read('90'), 90);
+    sequence.accept(sequence.read('100'), 100);
+    sequence.step = 10;
+    assert.equal(sequence.read('110 120').warning, null);
+    const jump = sequence.read('120 130');
+    assert.equal(jump.alternative, 120);
+    sequence.accept(jump, 120);
+    assert.equal(sequence.read('130').warning, null);
+    assert.throws(() => { sequence.step = 2; }, RangeError);
+    assert.equal(sequence.read('140').alternative, 130);
+    sequence.step = 1;
+    assert.equal(sequence.read('1 2').warning, null);
+    sequence.accept(sequence.read('1 2'), 2);
+    sequence.step = 10;
+    assert.equal(sequence.read('10 20').warning, null);
+});
+
 test('only an expected next number resolves a split automatically', () => {
     const sequence = new CountSequence(english.parse);
     sequence.accept(sequence.read('121 122'), 122);

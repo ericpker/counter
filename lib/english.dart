@@ -53,8 +53,12 @@ final _tens = 'twenty thirty forty fifty sixty seventy eighty ninety'.split(
 final _literal = RegExp(r'^[1-9]\d{0,5}$');
 
 int _runLength(List<int> values) {
+  if (values.length < 2) return values.length;
+  final step = values[1] - values.first;
+  if (step != 1 && step != 10) return 1;
   var length = 1;
-  while (length < values.length && values[length] == values[length - 1] + 1) {
+  while (length < values.length &&
+      values[length] == values[length - 1] + step) {
     length++;
   }
   return length;

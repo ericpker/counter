@@ -28,12 +28,19 @@ String _splitWarning(CountSplit split) {
   return 'Is ${split.source} one number? As separate $kind it ends at ${split.last}.';
 }
 
-String _sequenceWarning(int previous, int heard, int last, int? alternative) {
+String _sequenceWarning(
+  int previous,
+  int heard,
+  int last,
+  int? alternative,
+  int step,
+) {
+  final unit = step == 10 ? 'tens' : 'ones';
   final message =
-      'After $previous, expected ${previous + 1} but got $heard. Last number was $last.';
+      'After $previous, expected ${previous + step} but got $heard. Last number was $last.';
   return alternative == null
       ? message
-      : '$message Counting by ones would give $alternative.';
+      : '$message Counting by $unit would give $alternative.';
 }
 
 class CountReading {
@@ -49,8 +56,19 @@ class CountSequence {
   CountSequence(this._parse);
 
   final ParsedCount? Function(String text) _parse;
+  int _step = 1;
   int? _last;
   bool _running = false;
+
+  int get step => _step;
+
+  set step(int value) {
+    if (value != 1 && value != 10) {
+      throw ArgumentError.value(value, 'step', 'Choose 1 or 10.');
+    }
+    if (value != _step) clear();
+    _step = value;
+  }
 
   void clear() {
     _last = null;
@@ -61,7 +79,7 @@ class CountSequence {
     _running =
         reading.size > 1 ||
         value == reading.alternative ||
-        (_last != null && value == _last! + 1);
+        (_last != null && value == _last! + step);
     _last = value;
   }
 
@@ -74,7 +92,7 @@ class CountSequence {
       return null;
     }
     final last = values.last;
-    if (split != null && !(_running && last == _last! + 1)) {
+    if (split != null && !(_running && last == _last! + step)) {
       return CountReading(
         last,
         1,
@@ -82,18 +100,18 @@ class CountSequence {
         warning: _splitWarning(split),
       );
     }
-    final before = _running ? _last! : values.first - 1;
+    final before = _running ? _last! : values.first - step;
     for (var i = 0; i < values.length; i++) {
-      final previous = before + i;
-      if (values[i] == previous + 1) continue;
-      final projected = before + values.length;
+      final previous = before + i * step;
+      if (values[i] == previous + step) continue;
+      final projected = before + values.length * step;
       final alternative = projected != last && projected <= _maxSpokenCount
           ? projected
           : null;
       return CountReading(
         last,
         values.length,
-        warning: _sequenceWarning(previous, values[i], last, alternative),
+        warning: _sequenceWarning(previous, values[i], last, alternative, step),
         alternative: alternative,
       );
     }
