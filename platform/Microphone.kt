@@ -2,13 +2,11 @@ package dev.ericpker.counter
 
 import android.Manifest.permission.RECORD_AUDIO
 import android.app.Activity
-import android.content.Intent
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
@@ -118,15 +116,8 @@ internal class Microphone(
                 val service = SpeechRecognizer.createSpeechRecognizer(activity)
                 recognizer = service
                 service.setRecognitionListener(this)
-                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
-                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
-                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-                }
                 main.postDelayed(timeout, 30000)
-                service.startListening(intent)
+                service.startListening(countSpeechIntent())
             } catch (_: RuntimeException) {
                 finish("end", "no-service")
             }

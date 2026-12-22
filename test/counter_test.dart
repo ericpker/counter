@@ -103,6 +103,27 @@ void main() {
     expect(saved, 4);
   });
 
+  testWidgets('volume counting pauses while speech settings cover the tally', (
+    tester,
+  ) async {
+    await open(tester);
+    await switchMode(tester);
+    await fromAndroid(tester, 'adjust', 1);
+    expect(saved, 1);
+    await tester.ensureVisible(find.text('Speech'));
+    await tester.tap(find.text('Speech'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Speech settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Speech settings'), findsOneWidget);
+    await fromAndroid(tester, 'adjust', 1);
+    expect(saved, 1);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    await fromAndroid(tester, 'adjust', 1);
+    expect(saved, 2);
+  });
+
   testWidgets('adjustment stops at zero and grows again', (tester) async {
     await open(tester);
     final subtract = find.text('Subtract one');

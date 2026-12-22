@@ -33,6 +33,10 @@ void main() {
       const MethodChannel('counter/volume'),
       (call) async => call.arguments,
     );
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('counter/speech-settings'),
+      (call) async => call.method == 'check' ? 'available' : null,
+    );
     final key = GlobalKey();
     Future<void> capture(String name) async {
       await tester.pumpAndSettle();
@@ -73,6 +77,10 @@ void main() {
     await capture('sounds');
     await tester.tap(find.text('Speech'));
     await capture('speech');
+    await tester.tap(find.byTooltip('Speech settings'));
+    await capture('speech-settings');
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Tap'));
     await tester.pumpAndSettle();
     tester.view.physicalSize = const Size(780, 360);

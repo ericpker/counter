@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'microphone.dart';
+import 'speech_settings.dart';
 
 class InputControls extends StatefulWidget {
   const InputControls({super.key, required this.mic});
@@ -116,21 +117,45 @@ class _InputControlsState extends State<InputControls> {
               ),
             ),
           const SizedBox(height: 10),
-          FilledButton(
-            key: _listen,
-            onPressed: mic.toggle,
-            style: FilledButton.styleFrom(
-              // A system click as the microphone starts can count as a burst.
-              enableFeedback: false,
-              minimumSize: const Size(48, 50),
-              backgroundColor: mic.active
-                  ? const Color(0xffff692e)
-                  : colors.onSurface,
-              foregroundColor: mic.active
-                  ? const Color(0xff23201d)
-                  : colors.surface,
-            ),
-            child: Text(mic.active ? 'Stop' : 'Start listening'),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton(
+                  key: _listen,
+                  onPressed: mic.toggle,
+                  style: FilledButton.styleFrom(
+                    // A system click as the microphone starts can count as a burst.
+                    enableFeedback: false,
+                    minimumSize: const Size(48, 50),
+                    backgroundColor: mic.active
+                        ? const Color(0xffff692e)
+                        : colors.onSurface,
+                    foregroundColor: mic.active
+                        ? const Color(0xff23201d)
+                        : colors.surface,
+                  ),
+                  child: Text(mic.active ? 'Stop' : 'Start listening'),
+                ),
+              ),
+              if (speech) ...[
+                const SizedBox(width: 10),
+                IconButton.filledTonal(
+                  tooltip: 'Speech settings',
+                  constraints: const BoxConstraints.tightFor(
+                    width: 50,
+                    height: 50,
+                  ),
+                  icon: const Icon(Icons.settings_outlined),
+                  onPressed: () {
+                    if (mic.active) mic.stop();
+                    showDialog<void>(
+                      context: context,
+                      builder: (_) => const SpeechSettings(),
+                    );
+                  },
+                ),
+              ],
+            ],
           ),
         ],
       ],

@@ -112,6 +112,8 @@ class _CounterState extends State<_Counter> {
         _switching = false;
       });
     } else if (call.method == 'adjust' && _enabled && _count != null) {
+      // The side keys must not change the tally behind a dialog.
+      if (ModalRoute.isCurrentOf(context) != true) return;
       final step = call.arguments;
       if (step is int && (step == 1 || step == -1)) _change(_count! + step);
     }

@@ -39,6 +39,8 @@ On the [website](https://ericpker.github.io/counter/), choose **Speech**. Record
 
 ### Speech settings
 
+In the **Android app**, open **Speech** and tap the gear beside **Start listening**. Android’s speech service manages its own language files. On Android 13 and newer, Counter [checks support for offline US English](https://developer.android.com/reference/android/speech/RecognitionSupport) when the service can report it. If it offers a download, tap **Request download**, approve any Android prompt and use **Check again** to confirm installation. A request can remain pending. Use **Android voice settings** to look for language controls. If the shortcut is missing, search Android Settings for “voice input” or “offline speech recognition”. Availability and removal options depend on the provider. The app prefers offline recognition but the service may use a network connection.
+
 On the website or in the standalone file, open **Speech** and tap the gear beside **Open file**. Check whether the US English model is installed or choose **Download model** to prepare it before recording. Opening settings needs no microphone access. Once installed, Counter reads future clips automatically and shows a preview before changing the tally.
 
 The **44 MB** download includes a [Vosk browser runtime](https://www.npmjs.com/package/@lichess-org/vosk-browser/v/0.0.3) from jsDelivr and a [packaged copy](https://huggingface.co/Andesprit/vosk-small) of the [small US English model](https://alphacephei.com/vosk/models) from Hugging Face. The browser checks the files against pinned hashes. These hosts see download requests. Your clip and recognized words stay on the device. There is no API key or per-count fee.
@@ -76,7 +78,7 @@ The same browser and site permissions apply to **Record**. For spoken numbers in
 
 In **Actions → Build Counter APK**, open a successful main push or manual run and download `counter-debug-<short-sha>.apk` under **Artifacts**. The debug download expires after seven days. These builds are for testing. A different debug signing key may prevent an update. Record any important count before removing a previous install.
 
-**Volume buttons** starts off. When enabled, the focused activity consumes volume key presses, repeats and releases. A hold changes the tally once. Turning off the switch, losing focus, locking the phone or switching apps returns control to Android. The next session starts with volume counting off.
+**Volume buttons** starts off. When enabled, the focused activity consumes volume key presses, repeats and releases. A hold changes the tally once. Counting pauses while Reset or Speech settings covers the counter. Turning off the switch, losing focus, locking the phone or switching apps returns control to Android. The next session starts with volume counting off.
 
 To build from a clean clone, use Flutter 3.50.3, JDK 25, Python 3, Bash and a configured Android SDK. Run these commands from the repository root.
 
@@ -130,3 +132,4 @@ For a separate model check, use **Speech → Open file** with a short synthetic 
 5. In Firefox for Android, try [keyboard dictation](#keyboard-dictation). The tally should stay unchanged until you confirm. Verify **Undo**, then switch to **Sounds**.
 6. Try [Speech → Record](#record-or-open-audio). Save a count, close the dialog, reopen the file and read it. Check mic release, first download, automatic preview on the next clip and Undo. Try switching apps during recording and canceling a read.
 7. In both clients, say “twenty eight, twenty nine, twenty, twenty one”. Check the warning and the unchanged total. Choose 31 and undo it. Try “ninety nine, one hundred, one hundred and one” and check for 101.
+8. In the app, open **Speech settings**. Check the reported status and Android shortcut, then return and use **Check again**. Confirm no recording starts. If you request offline English, check the status again when the download finishes.

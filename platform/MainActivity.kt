@@ -9,12 +9,14 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var microphone: Microphone? = null
+    private var speechSettings: SpeechSettings? = null
     private val buttons = VolumeButtons { channel?.invokeMethod("adjust", it) }
     private var resumed = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        speechSettings = SpeechSettings(this, MethodChannel(messenger, "counter/speech-settings"))
         microphone = Microphone(this, MethodChannel(messenger, "counter/microphone")) {
             resumed && hasWindowFocus()
         }
@@ -77,6 +79,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        speechSettings?.dispose()
+        speechSettings = null
         microphone?.dispose()
         microphone = null
         buttons.enabled = false
