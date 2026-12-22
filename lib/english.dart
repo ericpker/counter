@@ -13,6 +13,11 @@ final englishVocabulary = List<String>.unmodifiable([
   ..._tens,
   ...'hundred thousand and million point add another no wait sorry'.split(' '),
   ...'negative minus plus reset clear stop [unk]'.split(' '),
+  // Common pairs help the recognizer retain a short word like “add”.
+  'add another',
+  'no wait',
+  for (final word in _small.skip(1)) 'add $word',
+  for (final word in _tens) 'add $word',
 ]);
 
 // One group of up to three digits on either side of "thousand".

@@ -138,5 +138,7 @@ export const english = {
     modelKey: 'counter.english.v1',
     // Include unsupported words so recognition can reject a phrase instead of forcing a count.
     vocabulary: [...small, ...tens, 'hundred', 'thousand', 'and', 'million', 'point',
-        'add', 'another', 'no', 'wait', 'sorry', 'negative', 'minus', 'plus', 'reset', 'clear', 'stop', '[unk]'],
+        'add', 'another', 'no', 'wait', 'sorry', 'negative', 'minus', 'plus', 'reset', 'clear', 'stop', '[unk]',
+        // Common pairs help the recognizer retain a short word like “add”.
+        'add another', 'no wait', ...[...small.slice(1), ...tens].map(word => 'add ' + word)],
 };
