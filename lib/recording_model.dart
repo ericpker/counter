@@ -1,18 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-const recordingChannel = MethodChannel('counter/recording');
-
-/// Cleanup is best effort when the activity has already released its channel.
-Future<void> releaseRecording(String method, [int? id]) async {
-  try {
-    await recordingChannel.invokeMethod<void>(method, id);
-  } on Exception {
-    // A closing activity also stops recording and releases the clip natively.
-  }
-}
+import 'recording_channel.dart';
 
 enum _ModelState {
   checking,
@@ -24,11 +14,16 @@ enum _ModelState {
   error,
 }
 
-/// The same opt-in model is managed in Settings and when reviewing a clip.
+/// The same opt-in model supports Record and Hands-free.
 /// A status check never initiates a download.
 class RecordingModel extends StatefulWidget {
-  const RecordingModel({super.key, this.onReady});
+  const RecordingModel({
+    super.key,
+    this.onReady,
+    this.downloadLabel = 'Download model',
+  });
 
+  final String downloadLabel;
   final VoidCallback? onReady;
 
   @override
@@ -39,7 +34,6 @@ class _RecordingModelState extends State<RecordingModel> {
   _ModelState _state = _ModelState.checking;
   String? _message;
   int _generation = 0;
-  bool get _inClip => widget.onReady != null;
 
   @override
   void initState() {
@@ -132,14 +126,14 @@ class _RecordingModelState extends State<RecordingModel> {
         if (_state == _ModelState.missing)
           FilledButton(
             onPressed: () => _run('install'),
-            child: Text(_inClip ? 'Download and read' : 'Download model'),
+            child: Text(widget.downloadLabel),
           ),
         if (_state == _ModelState.installing)
           OutlinedButton(
             onPressed: _cancel,
             child: const Text('Cancel download'),
           ),
-        if (_state == _ModelState.ready && !_inClip)
+        if (_state == _ModelState.ready && widget.onReady == null)
           OutlinedButton(
             onPressed: () => _show(_ModelState.confirm),
             child: const Text('Remove model'),

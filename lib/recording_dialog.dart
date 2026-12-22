@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'count_editor.dart';
 import 'english.dart';
 import 'microphone.dart';
+import 'recording_channel.dart';
 import 'recording_model.dart';
 
 enum _Stage { starting, recording, stopping, ready, reading, review, failed }
@@ -21,8 +22,8 @@ class RecordingDialog extends StatefulWidget {
 }
 
 class _RecordingDialogState extends State<RecordingDialog> {
-  static int _nextId = 0;
-  int? _id;
+  RecordingSession? _session;
+  int? get _id => _session?.id;
   Timer? _ticker;
   _Stage _stage = _Stage.starting;
   int _seconds = 0;
@@ -33,27 +34,25 @@ class _RecordingDialogState extends State<RecordingDialog> {
   @override
   void initState() {
     super.initState();
-    recordingChannel.setMethodCallHandler(_event);
     unawaited(_start());
   }
 
   void _discard() {
     _ticker?.cancel();
-    final id = _id;
-    _id = null;
-    if (id != null) unawaited(releaseRecording('discard', id));
+    _session?.discard();
+    _session = null;
   }
 
   @override
   void dispose() {
     _discard();
-    recordingChannel.setMethodCallHandler(null);
     super.dispose();
   }
 
   Future<void> _start() async {
     _discard();
-    final id = _id = ++_nextId;
+    final session = _session = RecordingSession(_event);
+    final id = session.id;
     setState(() {
       _stage = _Stage.starting;
       _playing = false;
@@ -81,10 +80,8 @@ class _RecordingDialogState extends State<RecordingDialog> {
     });
   }
 
-  Future<void> _event(MethodCall call) async {
+  void _event(MethodCall call) {
     final data = call.arguments;
-    final id = _id;
-    if (id == null || (data is Map ? data['id'] : data) != id) return;
     switch (call.method) {
       case 'ready':
         if (_stage != _Stage.starting) return;
@@ -219,7 +216,10 @@ class _RecordingDialogState extends State<RecordingDialog> {
               ),
               const SizedBox(height: 8),
               if (_stage == _Stage.ready) ...[
-                RecordingModel(onReady: _read),
+                RecordingModel(
+                  onReady: _read,
+                  downloadLabel: 'Download and read',
+                ),
                 TextButton(
                   onPressed: () => setState(() => _stage = _Stage.review),
                   child: const Text('Type instead'),
