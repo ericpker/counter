@@ -316,6 +316,7 @@ async function checkTranscripts(page, url) {
     assert.ok(await page.isHidden('#lastNumber'));
     await page.fill('#livePhrase', 'add 7');
     assert.match(await page.textContent('#issue'), /30 \+ 7 = 37/);
+    await checkInView(page, '#lastNumber');
     await preview(page, 'edit-speech');
     await page.tap('#lastNumber');
     await total(37);
@@ -362,6 +363,7 @@ async function checkTranscripts(page, url) {
     await page.tap('[data-step="10"]');
     assert.equal(await page.inputValue('#phrase'), '');
     await page.evaluate(() => { window.reading = 'add six no wait seven'; });
+    await page.setViewportSize({ width: 320, height: 480 });
     await page.setInputFiles('#audioFile', longClip(2));
     await page.tap('#readClip');
     await page.waitForSelector('#clipPhrase:visible');
@@ -371,6 +373,7 @@ async function checkTranscripts(page, url) {
     assert.ok(await page.isVisible('#playback'));
     assert.match(await page.textContent('#clipTranscript'), /add six no wait seven/);
     assert.match(await page.textContent('#clipStatus'), /26 \+ 7 = 33/);
+    await checkInView(page, '#setClip');
     await total(26);
     await preview(page, 'edit-recording');
     await page.fill('#clipPhrase', 'add seven wait');
@@ -852,13 +855,15 @@ async function checkBlockedMic(page, url) {
     assert.equal(await page.textContent('#status'), '');
 }
 
+async function checkInView(page, selector) {
+    const box = await page.locator(selector).boundingBox();
+    assert.ok(box && box.y >= -1 && box.y + box.height <= page.viewportSize().height + 1,
+        selector + ' is outside the viewport ' + JSON.stringify(box));
+}
+
 async function checkSmallScreens(page, url) {
     await page.addInitScript(installTestInputs);
-    const inView = async selector => {
-        const box = await page.locator(selector).boundingBox();
-        assert.ok(box && box.y >= -1 && box.y + box.height <= page.viewportSize().height + 1,
-            selector + ' is outside the viewport ' + JSON.stringify(box));
-    };
+    const inView = selector => checkInView(page, selector);
     for (const [width, height] of [[360, 640], [320, 568], [568, 320], [780, 360], [390, 844]]) {
         await page.setViewportSize({ width, height });
         await page.goto(url);

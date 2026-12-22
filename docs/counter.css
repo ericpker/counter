@@ -228,7 +228,7 @@ dialog header { padding: 0; border: 0; }
 #readClip { width: 100%; margin-top: .85rem; }
 #review { margin-top: .75rem; }
 #issue { font-weight: 600; color: var(--rust); }
-.countChoices { display: flex; flex-wrap: wrap; gap: .5rem; }
+.countChoices { display: flex; flex-wrap: wrap; gap: .5rem; scroll-margin-bottom: .5rem; }
 .countChoices button { flex: auto; margin-top: .6rem; }
 .countChoices button:not(.strong, #cancelCount) { background: var(--panel); }
 @media (width >= 34rem) and (orientation: landscape), (width >= 56rem) {
@@ -268,6 +268,10 @@ dialog header { padding: 0; border: 0; }
 }
 @media (height < 900px) {
     .feedback { min-height: 52px; }
+}
+@media (height < 520px) {
+    .transcript p { max-height: 3rem; }
+    .transcript textarea { height: 4.5rem; }
 }
 @media (height < 700px) and (orientation: portrait) {
     main { padding-block: .75rem; gap: .8rem; }

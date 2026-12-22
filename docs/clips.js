@@ -35,9 +35,9 @@ export function setupClips(parse, confirm, stopLive) {
     let reading;
     const transcript = setupTranscript(el('clipTranscript'), parse, result => {
         reading = result;
-        showChoices(reading, status, set, alternative);
         read.hidden = Boolean(reading);
         info.hidden = enabled || read.hidden;
+        showChoices(reading, status, set, alternative);
     });
 
     // This hint survives reloads. The worker still checks the actual cache before a large download.

@@ -41,4 +41,6 @@ export function showChoices(reading, status, primary, alternative) {
     primary.textContent = (reading.warning ? 'Use ' : 'Set to ') + reading.last;
     primary.classList.toggle('strong', !reading.warning);
     if (!alternative.hidden) alternative.textContent = 'Use ' + reading.alternative;
+    // Showing the original words after a correction can push the choices off screen.
+    primary.parentElement.scrollIntoView({ block: 'nearest' });
 }
