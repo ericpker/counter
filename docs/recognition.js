@@ -59,23 +59,25 @@ function workerSource(script, wasmUrl, download) {
     return new Blob([setup, script], { type: 'text/javascript' });
 }
 
-function recognize(worker, wasmUrl, samples, signal, progress) {
+// The pinned worker replies once per audio block and once to the final flush.
+// Keep one recognizer across pauses. A result finalizes a phrase, not the input.
+function recognize(worker, wasmUrl, source, signal) {
     return new Promise((resolve, reject) => {
         const recognizerId = 'count';
-        const segments = [];
-        let offset = 0;
+        let pending = 0;
         let finishing = false;
-        // The pinned worker replies once per chunk, then once more for the final flush.
-        // Limit working memory and let a pause end a phrase without ending the clip.
-        function next() {
-            if (offset === samples.length) {
+        function flush() {
+            worker.postMessage({ action: 'retrieveFinalResult', recognizerId });
+        }
+        function send(data) {
+            if (signal.aborted || finishing) return;
+            if (data === null) {
                 finishing = true;
-                worker.postMessage({ action: 'retrieveFinalResult', recognizerId });
+                if (!pending) flush();
                 return;
             }
-            const data = samples.slice(offset, offset + sampleRate);
-            offset += data.length;
-            worker.postMessage({ action: 'audioChunk', recognizerId, sampleRate, data }, [data.buffer]);
+            pending++;
+            worker.postMessage({ action: 'audioChunk', recognizerId, sampleRate: source.sampleRate, data }, [data.buffer]);
         }
         signal.addEventListener('abort', () => reject(signal.reason), { once: true });
         worker.onerror = worker.onmessageerror = () => reject(Error('Worker failed'));
@@ -84,34 +86,66 @@ function recognize(worker, wasmUrl, samples, signal, progress) {
             if (data?.event === 'error') return reject(Error('Recognition failed'));
             if (data?.event === 'missingModel') return resolve(null);
             if (data?.event === 'load') {
-                if (!samples) return resolve(true);
-                progress('Reading count…');
-                worker.postMessage({ action: 'create', recognizerId, sampleRate, grammar });
-                next();
+                if (!source) return resolve(true);
+                worker.postMessage({ action: 'create', recognizerId, sampleRate: source.sampleRate, grammar });
+                source.ready(send);
             }
-            if (data?.event === 'partialresult') next();
-            if (data?.event === 'result') {
-                const text = data.result?.text;
-                if (typeof text !== 'string') return reject(Error('Invalid speech result'));
-                if (text.trim()) segments.push(text.trim());
-                if (finishing) resolve(segments.join(' '));
-                else next();
+            if (data?.event !== 'partialresult' && data?.event !== 'result') return;
+            const final = data.event === 'result';
+            const text = final ? data.result?.text : data.result?.partial;
+            if (typeof text !== 'string') return reject(Error('Invalid speech result'));
+            if (!pending) {
+                if (finishing && final) resolve(text.trim());
+                else reject(Error('Unexpected speech result'));
+                return;
             }
+            pending--;
+            const drained = finishing && !pending;
+            source.reply(text.trim(), final);
+            if (drained) flush();
         };
         worker.postMessage({ action: 'set', key: 'logLevel', value: -2 });
         worker.postMessage({ action: 'load', wasmUrl, modelUrl: speechLanguage.model });
     });
 }
 
+export function recognizeStream(source, signal) {
+    return runModel(source, { signal, download: false });
+}
+
 export async function readCount(clip, options) {
-    return runModel(await samplesFrom(clip), options);
+    const samples = await samplesFrom(clip);
+    const segments = [];
+    let offset = 0;
+    let feed;
+    function next() {
+        if (offset === samples.length) return feed(null);
+        const data = samples.slice(offset, offset + sampleRate);
+        offset += data.length;
+        feed(data);
+    }
+    const tail = await runModel({
+        sampleRate,
+        ready(send) {
+            options.progress('Reading count…');
+            feed = send;
+            next();
+        },
+        reply(text, final) {
+            if (final && text) segments.push(text);
+            next();
+        },
+    }, options);
+    if (tail === null) return null;
+    if (tail) segments.push(tail);
+    return segments.join(' ');
 }
 
 export function installModel(signal) {
     return runModel(null, { signal, download: true });
 }
 
-async function runModel(samples, { signal, progress, download }) {
+async function runModel(source, { signal, progress, download }) {
     signal.throwIfAborted();
     if (!window.Worker || !window.WebAssembly || !('integrity' in Request.prototype)) {
         throw Error('Local recognition is unavailable here. Try a recent browser or enter the count by hand.');
@@ -127,7 +161,7 @@ async function runModel(samples, { signal, progress, download }) {
         wasmUrl = URL.createObjectURL(new Blob([wasm], { type: 'application/wasm' }));
         scriptUrl = URL.createObjectURL(workerSource(script, wasmUrl, download));
         worker = new Worker(scriptUrl, { type: 'module' });
-        return await recognize(worker, wasmUrl, samples, signal, progress);
+        return await recognize(worker, wasmUrl, source, signal);
     } catch {
         throw Error('Could not run local recognition. Check your connection and available storage, or type the count.');
     } finally {
