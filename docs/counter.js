@@ -14,11 +14,16 @@ const keyboard = byId('keyboard');
 const dictate = byId('dictate');
 const phrase = byId('phrase');
 const apply = byId('apply');
+const guide = byId('guide');
 const status = byId('status');
 const undo = byId('undo');
 const level = byId('level');
 const storage = byId('storage');
 const key = 'counter.total.v1';
+const typingGuide = 'Tap the field to type or use your keyboard’s mic. Check the last number (1–99) before setting it.';
+const dictationHelp = /Android/i.test(navigator.userAgent)
+    ? 'Type or dictate 1–99. For Gboard, check Android Settings → Apps → Gboard → Permissions → Microphone.'
+    : 'Type or dictate 1–99. Check your keyboard’s mic access and voice typing settings.';
 let mode = 'tap';
 let session = null;
 let permissionCheck = null;
@@ -81,6 +86,7 @@ function applySpeech(number) {
 function clearDraft() {
     phrase.value = '';
     phrase.removeAttribute('aria-invalid');
+    if (!dictate.hidden) guide.textContent = typingGuide;
     apply.disabled = true;
     apply.textContent = 'Set total';
     status.textContent = '';
@@ -122,9 +128,8 @@ function showControls(useKeyboard = false) {
     keyboard.textContent = typing ? 'Use browser mic' : 'Use keyboard';
     dictate.hidden = !typing;
     listen.hidden = typing || Boolean(reason);
-    const guide = byId('guide');
     if (typing) {
-        guide.textContent = 'Tap the field to type or use your keyboard’s mic. Check the last number (1–99) before setting it.';
+        guide.textContent = typingGuide;
     } else if (reason) {
         guide.textContent = reason;
     } else if (mode === 'sounds') {
@@ -205,18 +210,23 @@ function previewCount(event) {
         phrase.value = '';
         return;
     }
-    if (event.isComposing) {
-        apply.disabled = true;
-        apply.textContent = 'Set total';
-        return;
-    }
-    const number = spokenTotal(phrase.value);
-    const invalid = number === null && phrase.value.trim() !== '';
+    // A keyboard's mic permission is private to that app. Report only what arrived here.
+    const empty = !phrase.value.trim();
+    const number = event.isComposing ? null : spokenTotal(phrase.value);
+    const invalid = !empty && !event.isComposing && number === null;
     phrase.setAttribute('aria-invalid', String(invalid));
     apply.disabled = number === null;
     apply.textContent = number === null ? 'Set total' : 'Set to ' + number;
-    status.textContent = invalid ? 'Try 1–99.' : '';
+    status.textContent = empty ? 'No text yet.' : invalid ? 'Try 1–99.' : '';
+    const hint = empty ? dictationHelp : typingGuide;
+    if (guide.textContent !== hint) {
+        guide.textContent = hint;
+        mic.scrollIntoView({ block: 'nearest' });
+    }
 }
+phrase.addEventListener('focus', event => {
+    if (!phrase.value) previewCount(event);
+});
 phrase.addEventListener('input', previewCount);
 phrase.addEventListener('compositionend', previewCount);
 dictate.addEventListener('submit', event => {
@@ -246,7 +256,7 @@ document.addEventListener('keydown', event => {
 });
 function leave() {
     permissionCheck = null;
-    if (!dictate.hidden) clearDraft();
+    if (!dictate.hidden && phrase.value) clearDraft();
     if (session) stop('Listening stopped.');
 }
 document.addEventListener('visibilitychange', () => {

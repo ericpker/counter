@@ -28,6 +28,10 @@ In Firefox for Android, choose **Speech** and tap the text field. In browsers wi
 
 The keyboard handles its own microphone access and may use an online service. Counter receives text and saves only the total. Typing works without any microphone permission. Switching modes, changing the tally or leaving the page clears unconfirmed text.
 
+**No text yet** means the field is empty. Counter cannot see a keyboard mic tap or a voice typing permission error. If the keyboard closes without entering anything, you can type a count or check the keyboard’s settings.
+
+For [Gboard](https://support.google.com/gboard/answer/9058584?hl=en), open **Android Settings → Apps → Gboard → Permissions → Microphone** and choose **Allow only while using the app**. Turn on **Voice typing** in Gboard’s settings. Try saying “twenty one” in a blank note, then try Counter again. The browser’s site permission is separate.
+
 ### Microphone help
 
 On [the live site](https://ericpker.github.io/counter/), choose **Sounds → Start listening**. If there is no prompt, check for **Listening** and a moving sound meter first. The browser may already have permission.

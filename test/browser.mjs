@@ -310,12 +310,17 @@ async function checkSmallScreens(page, url) {
         await page.click('#undo');
         await page.click('#keyboard');
         await inView('#phrase');
+        assert.match(await page.textContent('#guide'), /keyboard.*mic.*voice typing/i);
+        assert.doesNotMatch(await page.textContent('#guide'), /Gboard/);
         await page.fill('#phrase', 't');
         await inView('#phrase');
         await inView('#apply');
         await page.fill('#phrase', 'twenty one');
         await inView('#apply');
         await page.click('#apply');
+        await inView('#undo');
+        await page.tap('#phrase');
+        await inView('#phrase');
         await inView('#undo');
         await page.click('#undo');
         await page.click('[data-mode=sounds]');
@@ -339,6 +344,7 @@ async function checkDictation(page, url) {
     await page.addInitScript(() => {
         Object.defineProperty(window, 'SpeechRecognition', { value: undefined });
         Object.defineProperty(window, 'webkitSpeechRecognition', { value: undefined });
+        Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (Android 16; Mobile) Firefox/150.0' });
         window.calls = 0;
         Object.defineProperty(navigator, 'mediaDevices', { value: {
             async getUserMedia() { window.calls++; throw new DOMException('denied', 'NotAllowedError'); },
@@ -348,12 +354,30 @@ async function checkDictation(page, url) {
     const field = page.getByRole('textbox', { name: 'Spoken count' });
     const total = async n => assert.equal(await page.textContent('#total'), String(n));
     await page.tap('#add');
+    await page.setViewportSize({ width: 320, height: 568 });
     await page.tap('[data-mode=speech]');
     assert.ok(await page.isHidden('#listen'));
     assert.ok(await field.isVisible(), 'Offer keyboard dictation without browser speech recognition');
     assert.match(await page.textContent('#guide'), /keyboard.*mic/i);
     assert.ok(await page.isDisabled('#apply'));
+    // An Android keyboard can dismiss its mic without sending the page any text or error.
+    await field.tap();
+    assert.match(await page.textContent('#status'), /no text yet/i);
+    assert.match(await page.textContent('#guide'), /Android.*Apps.*Gboard.*Permissions.*Microphone/);
+    assert.ok(await page.isVisible('#phrase:focus'));
+    const box = await field.boundingBox();
+    assert.ok(box.y + box.height <= page.viewportSize().height, 'Keep the field visible below the mic instructions');
+    await field.blur();
+    assert.match(await page.textContent('#status'), /no text yet/i);
+    assert.ok(await page.isDisabled('#apply'));
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    assert.match(await page.textContent('#status'), /no text yet/i);
+    await total(1);
+    await preview(page, 'no-text');
+    await page.setViewportSize(mobile);
     await field.fill('twenty');
+    assert.equal(await page.textContent('#status'), '');
+    assert.doesNotMatch(await page.textContent('#guide'), /Gboard/);
     await field.press('Space');
     await page.keyboard.type('one');
     await total(1);
@@ -392,6 +416,7 @@ async function checkDictation(page, url) {
     await page.tap('[data-mode=tap]');
     await page.tap('[data-mode=speech]');
     assert.equal(await field.inputValue(), '');
+    assert.equal(await page.textContent('#status'), '');
     await field.fill('eight');
     await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
     assert.equal(await field.inputValue(), '');
