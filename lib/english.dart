@@ -6,6 +6,15 @@ final _tens = 'twenty thirty forty fifty sixty seventy eighty ninety'.split(
   ' ',
 );
 
+// Keep the model vocabulary in sync with docs/english.js. Correction words
+// and unknown sounds should be available even though they aren't counts.
+final englishVocabulary = List<String>.unmodifiable([
+  ..._small,
+  ..._tens,
+  ...'hundred thousand and million point add another no wait sorry'.split(' '),
+  ...'negative minus plus reset clear stop [unk]'.split(' '),
+]);
+
 // One group of up to three digits on either side of "thousand".
 // Leave the next multiplier intact in "one hundred one hundred one".
 (int, int) _group(List<String> words, int start, {int thousands = 0}) {
