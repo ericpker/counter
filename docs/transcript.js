@@ -32,7 +32,7 @@ export function setupTranscript(editor, parse, preview) {
     };
 }
 
-export function showChoices(reading, status, primary, alternative) {
+export function showChoices(reading, status, primary, alternative, { scrollToChoices = true } = {}) {
     primary.hidden = !reading;
     alternative.hidden = !reading || reading.alternative === null;
     if (!reading) {
@@ -44,7 +44,7 @@ export function showChoices(reading, status, primary, alternative) {
     primary.classList.toggle('strong', !reading.warning);
     if (!alternative.hidden) alternative.textContent = 'Use ' + reading.alternative;
     // Showing the original words after a correction can push the choices off screen.
-    primary.parentElement.scrollIntoView({ block: 'nearest' });
+    if (scrollToChoices) primary.parentElement.scrollIntoView({ block: 'nearest' });
 }
 
 // Another speech result or keyboard edit can replace a visible action while

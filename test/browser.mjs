@@ -541,20 +541,8 @@ async function checkHandsFree(page, url) {
     await page.mouse.up();
     assert.equal(await page.textContent('#total'), '20');
     assert.ok(await page.isVisible('#streamDialog'));
-    // Enlarged six-digit choices must leave room to scroll and edit the transcript.
-    await page.evaluate(() => { document.documentElement.style.fontSize = '32px'; });
-    await page.fill('#streamPhrase', '999970 999980 999999');
-    assert.equal(await page.textContent('#alternativeStream'), 'Use 999990');
-    for (const [width, height] of [[568, 320], [320, 568]]) {
-        await page.setViewportSize({ width, height });
-        for (const control of ['#cancelStream', '#setStream', '#alternativeStream']) {
-            await checkInView(page, control);
-        }
-        assert.ok((await page.locator('#streamBody').boundingBox()).height >= 64);
-    }
-    await page.setViewportSize({ width: 568, height: 320 });
-    await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
-    await page.fill('#streamPhrase', 'ten twenty forty');
+    assert.equal(await page.textContent('#alternativeStream'), 'Use 30');
+    await checkLargeTextReview(page);
     assert.equal(await page.textContent('#alternativeStream'), 'Use 30');
     await page.tap('#alternativeStream');
     assert.equal(await page.textContent('#total'), '30');
@@ -575,6 +563,36 @@ async function checkHandsFree(page, url) {
     await page.tap('#cancelStream');
     assert.ok(await page.locator('#listen').evaluate(el => el.scrollWidth <= el.clientWidth),
         'Quick phrase must fit inside its button');
+}
+
+async function checkLargeTextReview(page) {
+    // Enlarged six-digit choices must leave room to scroll and edit the transcript.
+    await page.evaluate(() => { document.documentElement.style.fontSize = '32px'; });
+    const transcript = page.locator('#streamPhrase');
+    const original = await transcript.inputValue();
+    await transcript.fill('999970 999980 999999');
+    assert.equal(await page.textContent('#alternativeStream'), 'Use 999990');
+    for (const [width, height] of [[568, 320], [320, 568]]) {
+        await page.setViewportSize({ width, height });
+        for (const control of ['#cancelStream', '#setStream', '#alternativeStream']) {
+            await checkInView(page, control);
+        }
+        assert.ok((await page.locator('#streamBody').boundingBox()).height >= 64);
+    }
+    // An on-screen keyboard can leave less height than the choices alone.
+    await page.setViewportSize({ width: 320, height: 200 });
+    await transcript.evaluate(field => field.scrollIntoView({ block: 'center' }));
+    await transcript.press('Control+End');
+    await transcript.press('Backspace');
+    await page.keyboard.type('9');
+    assert.equal(await transcript.inputValue(), '999970 999980 999999');
+    assert.ok(await transcript.evaluate(field => {
+        const box = field.getBoundingClientRect();
+        return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === field;
+    }), 'Keep the editor visible while correcting a count');
+    await page.setViewportSize({ width: 568, height: 320 });
+    await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+    await transcript.fill(original);
 }
 
 // No service fallback. Discard in-flight work on cancellation, mute or focus loss.

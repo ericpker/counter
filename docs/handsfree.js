@@ -23,7 +23,8 @@ export function setupHandsFree({ parse, confirm, stopLive, rememberModel, total 
     let words = '';
     const editor = setupTranscript(el('streamTranscript'), parse, result => {
         reading = result;
-        showChoices(reading, issue, set, alt);
+        // Scrolling to the buttons on each edit can push the caret behind the keyboard.
+        showChoices(reading, issue, set, alt, { scrollToChoices: false });
     });
 
     async function checkModel(install = false) {
@@ -103,6 +104,7 @@ export function setupHandsFree({ parse, confirm, stopLive, rememberModel, total 
             status.textContent = message || 'Could not start listening. Try again.';
             start.hidden = el('streamIntro').hidden = false;
         }
+        dialog.scrollTop = 0;
         el('streamBody').scrollTop = 0;
         status.focus({ preventScroll: true });
     }
