@@ -11,7 +11,17 @@ import java.util.concurrent.CancellationException
 internal object RecordingReader {
     const val RATE = 16000
 
-    fun read(modelDir: File, samples: ShortArray, words: List<String>, active: () -> Boolean): String {
+    fun read(modelDir: File, samples: ShortArray, words: List<String>, active: () -> Boolean): String =
+        withRecognizer(modelDir, words, active) { reader ->
+            transcript(samples, active, { chunk, n ->
+                if (reader.acceptWaveForm(chunk, n)) JSONObject(reader.result).getString("text")
+                else null
+            }, { JSONObject(reader.finalResult).getString("text") })
+        }
+
+    fun <T> withRecognizer(
+        modelDir: File, words: List<String>, active: () -> Boolean, action: (Recognizer) -> T,
+    ): T {
         if (!active()) throw CancellationException()
         // A native recognizer may abort on an empty grammar. Keep the unknown
         // token too, so unrelated words can be reported instead of forced into counts.
@@ -19,12 +29,8 @@ internal object RecordingReader {
         LibVosk.vosk_set_log_level(-2)
         val grammar = JSONArray(words).toString()
         return Model(modelDir.absolutePath).use { model ->
-            Recognizer(model, RATE.toFloat(), grammar).use { reader ->
-                transcript(samples, active, { chunk, n ->
-                    if (reader.acceptWaveForm(chunk, n)) JSONObject(reader.result).getString("text")
-                    else null
-                }, { JSONObject(reader.finalResult).getString("text") })
-            }
+            if (!active()) throw CancellationException()
+            Recognizer(model, RATE.toFloat(), grammar).use(action)
         }
     }
 
