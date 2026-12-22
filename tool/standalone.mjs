@@ -6,7 +6,7 @@ const icon = 'data:image/svg+xml,' + encodeURIComponent(await read('icon.svg'));
 // Chrome can reject blob worklet modules when the page is opened via file://.
 const worklet = async name => 'data:text/javascript;base64,' + Buffer.from(await read(name)).toString('base64');
 const scripts = await Promise.all(['inputs.js', 'english.js', 'recognition.js', 'microphone.js', 'stream.js',
-    'models.js', 'transcript.js', 'clips.js', 'counter.js'].map(read));
+    'models.js', 'transcript.js', 'clips.js', 'handsfree.js', 'counter.js'].map(read));
 const source = scripts.join('\n')
     .replace(/^import .+;$/gm, '')
     .replace("new URL('meter.js', import.meta.url)", JSON.stringify(await worklet('meter.js')))

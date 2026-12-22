@@ -11,7 +11,7 @@ const root = await realpath('docs');
 const types = { html: 'text/html', svg: 'image/svg+xml', css: 'text/css', js: 'text/javascript' };
 const files = new Map();
 for (const name of ['index.html', 'icon.svg', 'counter.css', 'counter.js', 'inputs.js', 'microphone.js',
-    'english.js', 'recognition.js', 'models.js', 'transcript.js', 'clips.js', 'meter.js']) {
+    'english.js', 'recognition.js', 'models.js', 'transcript.js', 'clips.js', 'handsfree.js', 'stream.js', 'pcm.js', 'meter.js']) {
     const path = join(root, name);
     assert.equal(await realpath(path), path, 'Unexpected symlink');
     files.set('/counter/' + name, { body: await readFile(path), type: types[name.split('.').pop()] });
@@ -396,6 +396,188 @@ async function checkTranscripts(page, url) {
     await total(26);
 }
 
+function prepareTestModel() {
+    window.loadTestModel = (engine, url) => {
+        const root = '/vosk/' + url.replace(/\W/g, '_');
+        const request = indexedDB.open('/vosk', 21);
+        request.onupgradeneeded = () => request.result.createObjectStore('FILE_DATA');
+        request.onsuccess = () => {
+            const db = request.result;
+            const tx = db.transaction('FILE_DATA', 'readwrite');
+            const store = tx.objectStore('FILE_DATA');
+            for (const name of ['', '/am/final.mdl', '/graph/Gr.fst', '/graph/HCLr.fst', '/extracted.ok']) {
+                store.put({}, root + name);
+            }
+            store.put({}, '/vosk/another-model/extracted.ok');
+            store.put({}, root + '.other');
+            tx.oncomplete = () => {
+                db.close();
+                engine.onmessage({ data: { event: 'load', result: true } });
+            };
+        };
+    };
+}
+
+async function checkHandsFree(page, url) {
+    await page.addInitScript(installTestInputs);
+    await page.addInitScript(installClipEngine);
+    await page.goto(url);
+    await page.tap('[data-step="10"]');
+    await page.tap('#add');
+    await page.tap('#add');
+    await page.tap('[data-mode="speech"]');
+    const button = page.getByRole('button', { name: 'Hands-free', exact: true });
+    assert.ok(await button.isVisible(), 'Offer local streaming from Speech');
+    await button.tap();
+    await page.waitForSelector('#downloadStream:visible');
+    assert.equal(await page.evaluate(() => window.calls + window.downloads), 0);
+    assert.match(await page.textContent('#streamInfo'), /44 MB/);
+    await page.evaluate(prepareTestModel);
+    await page.evaluate(() => { window.reading = 'pending'; });
+    await page.tap('#downloadStream');
+    await page.waitForSelector('#startStream:enabled:visible');
+    assert.equal(await page.evaluate(() => window.calls + window.requests.length), 0);
+    assert.equal(await page.evaluate(() => localStorage.getItem('counter.english.v1')), 'ready');
+    await page.evaluate(() => {
+        delete window.loadTestModel;
+        window.segments = ['add ten', 'add', 'another ten'];
+        window.reading = 'add six';
+    });
+    await page.tap('#startStream');
+    await page.waitForSelector('#stopStream:enabled:visible');
+    await page.evaluate(() => { window.bursts(); });
+    await page.waitForFunction(() => document.querySelector('#streamTotal').value === '40');
+    assert.equal(await page.textContent('#total'), '20');
+    await checkInView(page, '#stopStream');
+    await preview(page, 'hands-free');
+    await page.tap('#stopStream');
+    await page.waitForSelector('#streamPhrase:visible');
+    assert.equal(await page.inputValue('#streamPhrase'), 'add ten add another ten add six');
+    assert.equal(await page.textContent('#setStream'), 'Set to 46');
+    assert.equal(await page.textContent('#total'), '20');
+    assert.ok(await page.evaluate(() => window.tracks.every(t => t.readyState === 'ended') &&
+        window.engine.stopped && !window.requests.length));
+    await page.fill('#streamPhrase', 'add ten add another ten add six no wait seven');
+    assert.ok(await page.isHidden('#setStream'));
+    await page.fill('#streamPhrase', 'add ten add another ten add seven');
+    assert.equal(await page.textContent('#setStream'), 'Set to 47');
+    await preview(page, 'hands-review');
+    await page.tap('#setStream');
+    assert.equal(await page.textContent('#total'), '47');
+    await page.tap('#undo');
+    assert.equal(await page.textContent('#total'), '20');
+
+    // A key held down on Stop must never activate the replacement action.
+    await page.tap('[data-step="1"]');
+    await page.tap('#listen');
+    await page.focus('#listen');
+    await page.keyboard.down('Space');
+    await page.evaluate(() => window.requests.at(-1).send('eight'));
+    await page.keyboard.up('Space');
+    assert.equal(await page.evaluate(() => window.requests.length), 1);
+    assert.equal(await page.textContent('#total'), '8');
+    await page.tap('#undo');
+    await page.tap('[data-step="10"]');
+
+    // Cancel a pending request, then grant it while a new session is open.
+    await page.evaluate(() => { window.fakeGet = 'delay'; });
+    await button.tap();
+    await page.tap('#startStream');
+    await page.waitForFunction(() => window.resolveMic);
+    await page.tap('#cancelStream');
+    await button.tap();
+    await page.evaluate(() => {
+        window.resolveMic();
+        window.fakeGet = 'ready';
+        window.segments = ['ten', 'twenty', 'forty'];
+        window.reading = '';
+    });
+    await page.waitForFunction(() => window.tracks.at(-1).readyState === 'ended');
+    await page.setViewportSize({ width: 568, height: 320 });
+    await page.tap('#startStream');
+    await page.waitForSelector('#stopStream:enabled:visible');
+    await page.evaluate(() => { window.bursts(); });
+    await page.waitForFunction(() => document.querySelector('#streamHeard').textContent.includes('forty'));
+    await checkInView(page, '#stopStream');
+    await checkInView(page, '#cancelStream');
+    await page.tap('#stopStream');
+    await page.waitForSelector('#alternativeStream:visible');
+    assert.equal(await page.textContent('#alternativeStream'), 'Use 30');
+    await page.tap('#alternativeStream');
+    assert.equal(await page.textContent('#total'), '30');
+    await page.tap('#undo');
+    assert.equal(await page.textContent('#total'), '20');
+}
+
+// No service fallback. Discard in-flight work on cancellation, mute or focus loss.
+async function checkHandsFreeInterrupted(page, url) {
+    await page.addInitScript(installTestInputs);
+    await page.addInitScript(installClipEngine);
+    await page.goto(url);
+    await page.tap('[data-mode=speech]');
+    await page.tap('#handsFree');
+    await page.evaluate(() => {
+        window.reading = 'pending';
+        window.loadTestModel = worker => { window.late = worker; };
+    });
+    await page.tap('#downloadStream');
+    await page.waitForFunction(() => window.late);
+    await page.tap('#cancelStream');
+    await page.evaluate(() => window.late.onmessage({ data: { event: 'load' } }));
+    assert.ok(await page.evaluate(() => window.late.stopped && !window.calls));
+    await page.evaluate(prepareTestModel);
+    await page.tap('#handsFree');
+    await page.tap('#downloadStream');
+    await page.waitForSelector('#startStream:visible');
+    await page.evaluate(() => {
+        delete window.loadTestModel;
+        window.fakeGet = 'deny';
+        window.locks = [];
+        Object.defineProperty(navigator, 'wakeLock', { value: {
+            request: async () => {
+                const lock = { released: false, async release() { this.released = true; } };
+                window.locks.push(lock);
+                return lock;
+            },
+        } });
+    });
+    await page.tap('#startStream');
+    await page.waitForFunction(() => document.querySelector('#streamStatus').textContent.includes('blocked'));
+    await page.evaluate(() => { window.fakeGet = 'ready'; });
+    for (const cause of ['mute', 'blur', 'hidden', 'limit']) {
+        await page.evaluate(() => { window.segments = ['add ten']; window.reading = 'add six'; });
+        await page.tap('#startStream');
+        await page.waitForSelector('#stopStream:enabled:visible');
+        await page.evaluate(() => { window.bursts(); });
+        await page.waitForFunction(() => document.querySelector('#streamTotal').value === '10');
+        await page.evaluate(cause => {
+            if (cause === 'mute') window.tracks.at(-1).dispatchEvent(new Event('mute'));
+            if (cause === 'blur') window.dispatchEvent(new Event('blur'));
+            if (cause === 'hidden') {
+                Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+                document.dispatchEvent(new Event('visibilitychange'));
+                delete document.hidden;
+                document.dispatchEvent(new Event('visibilitychange'));
+            }
+            if (cause === 'limit') {
+                const now = performance.now();
+                performance.now = () => now + 900000;
+            }
+        }, cause);
+        await page.waitForSelector('#streamPhrase:visible');
+        assert.equal(await page.inputValue('#streamPhrase'), cause === 'limit' ? 'add ten add six' : 'add ten');
+        if (cause !== 'limit') assert.match(await page.textContent('#streamStatus'), /missing/);
+        assert.equal(await page.textContent('#total'), '0');
+        assert.ok(await page.evaluate(() => window.locks.length && window.locks.every(l => l.released) &&
+            window.tracks.every(t => t.readyState === 'ended') && !window.requests.length));
+        await page.evaluate(() => window.testAudio.close());
+        await page.keyboard.press('Escape');
+        if (cause !== 'limit') await page.tap('#handsFree');
+    }
+    await page.tap('#add');
+    assert.equal(await page.textContent('#total'), '1');
+}
+
 async function checkModelSettings(page, url) {
     await page.addInitScript(installTestInputs);
     await page.addInitScript(installClipEngine);
@@ -430,27 +612,7 @@ async function checkModelSettings(page, url) {
     assert.equal(await page.evaluate(() => localStorage.getItem('counter.english.v1')), null);
 
     // Use real browser storage with the pinned worker's directory convention.
-    await page.evaluate(() => {
-        window.loadTestModel = (engine, url) => {
-            const root = '/vosk/' + url.replace(/\W/g, '_');
-            const request = indexedDB.open('/vosk', 21);
-            request.onupgradeneeded = () => request.result.createObjectStore('FILE_DATA');
-            request.onsuccess = () => {
-                const db = request.result;
-                const tx = db.transaction('FILE_DATA', 'readwrite');
-                const store = tx.objectStore('FILE_DATA');
-                for (const name of ['', '/am/final.mdl', '/graph/Gr.fst', '/graph/HCLr.fst', '/extracted.ok']) {
-                    store.put({}, root + name);
-                }
-                store.put({}, '/vosk/another-model/extracted.ok');
-                store.put({}, root + '.other');
-                tx.oncomplete = () => {
-                    db.close();
-                    engine.onmessage({ data: { event: 'load', result: true } });
-                };
-            };
-        };
-    });
+    await page.evaluate(prepareTestModel);
     await action.tap();
     await waitForAction('Remove model');
     assert.match(await page.textContent('#modelStatus'), /Downloaded/);
@@ -1108,7 +1270,9 @@ try {
     const standalone = pathToFileURL(resolve('build/Counter.html')).href;
     browser = process.argv.includes('--firefox') ? await firefox.launch()
         : await chromium.launch({ channel: 'chrome', chromiumSandbox: true });
-    for (const [check, url] of [[checkModelSettings, rootUrl], [checkModelSettings, standalone],
+    for (const [check, url] of [[checkHandsFree, rootUrl], [checkHandsFree, standalone],
+        [checkHandsFreeInterrupted, rootUrl],
+        [checkModelSettings, rootUrl], [checkModelSettings, standalone],
         [checkSteps, rootUrl], [checkSteps, standalone],
         [checkSlowCounts, rootUrl], [checkSlowCounts, standalone],
         [checkTranscripts, rootUrl], [checkTranscripts, standalone],

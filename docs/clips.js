@@ -275,4 +275,5 @@ export function setupClips(parse, confirm, stopLive) {
     window.addEventListener('pagehide', () => {
         if (dialog.open) close();
     });
+    return rememberModel;
 }

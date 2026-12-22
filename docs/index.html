@@ -62,6 +62,10 @@
             <button id="undo" hidden>Undo</button>
             <button id="keyboard" hidden>Use keyboard</button>
             <div id="clipTools" hidden>
+              <button id="handsFree" class="strong" aria-haspopup="dialog">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11v2M7.5 7v10M12 3v18M16.5 8v8M21 10v4"/></svg>
+                Hands-free
+              </button>
               <button id="recordClip" aria-haspopup="dialog">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="currentColor"/></svg>
                 Record
@@ -121,7 +125,7 @@
       </button>
     </header>
     <h3>English (US)</h3>
-    <p>Vosk Small 0.15 for Record and Open file.</p>
+    <p>Vosk Small 0.15 for Hands-free, Record and Open file.</p>
     <p id="modelStatus" role="status" tabindex="-1"></p>
     <p id="modelInfo">Download 44 MB from Hugging Face and jsDelivr to read future clips automatically on this device.</p>
     <button id="modelAction" aria-describedby="modelStatus modelInfo" hidden></button>
@@ -135,6 +139,43 @@
     <h3>Storage</h3>
     <p id="modelLocation"></p>
     <p>Uses about 71 MB when installed. The speech engine may still need a connection.</p>
+  </dialog>
+  <dialog id="streamDialog" aria-labelledby="streamTitle">
+    <div id="streamBody">
+      <h2 id="streamTitle">Hands-free</h2>
+      <div id="streamIntro">
+        <p id="streamExample"></p>
+        <p>Up to 15 minutes in this tab. Your screen may stay on. Audio stays on this device. No recording is saved.</p>
+        <p id="streamInfo" hidden>Download the 44 MB English model once from Hugging Face and jsDelivr. You can remove it in Speech settings.</p>
+      </div>
+      <div class="streamLine">
+        <p id="streamStatus" role="status" tabindex="-1"></p>
+        <span id="streamTime" role="timer"></span>
+      </div>
+      <div id="streamLive" hidden>
+        <div class="readout">
+          <label for="streamTotal">Preview</label>
+          <output id="streamTotal" aria-live="polite"></output>
+        </div>
+        <p id="streamHint"></p>
+        <p id="streamHeard"></p>
+        <p id="streamPartial"></p>
+      </div>
+      <div class="transcript" id="streamTranscript" hidden>
+        <label for="streamPhrase">Edit transcript</label>
+        <textarea id="streamPhrase" rows="3" autocomplete="off" spellcheck="false" aria-describedby="streamStatus streamIssue"></textarea>
+        <p hidden></p>
+      </div>
+      <p id="streamIssue" role="status"></p>
+    </div>
+    <div class="countChoices">
+      <button id="cancelStream" autofocus>Cancel</button>
+      <button id="downloadStream" class="strong" aria-describedby="streamInfo" hidden>Download model</button>
+      <button id="startStream" class="strong" hidden>Start</button>
+      <button id="stopStream" hidden>Stop</button>
+      <button id="setStream" class="strong" hidden></button>
+      <button id="alternativeStream" hidden></button>
+    </div>
   </dialog>
   <dialog id="clip" aria-labelledby="clipTitle" aria-describedby="clipGuide">
     <header>

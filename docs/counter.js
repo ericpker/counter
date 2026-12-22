@@ -2,6 +2,7 @@ import { CountSequence } from './inputs.js';
 import { speechLanguage } from './recognition.js';
 import { Microphone, micBlocked, unavailable } from './microphone.js';
 import { setupClips } from './clips.js';
+import { setupHandsFree } from './handsfree.js';
 import { setupTranscript, showChoices } from './transcript.js';
 
 const byId = id => document.getElementById(id);
@@ -147,7 +148,7 @@ function stop(message = '') {
     session?.stop();
     session = null;
     listen.removeAttribute('data-active');
-    listen.textContent = 'Start listening';
+    listen.textContent = mode === 'speech' ? 'Quick phrase' : 'Start listening';
     level.hidden = true;
     level.value = 0;
     status.textContent = message;
@@ -177,6 +178,7 @@ function showControls(useKeyboard = false) {
     keyboard.hidden = mode !== 'speech' || Boolean(reason);
     keyboard.textContent = typing ? 'Use browser mic' : 'Use keyboard';
     dictate.hidden = !typing;
+    listen.textContent = mode === 'speech' ? 'Quick phrase' : 'Start listening';
     listen.hidden = typing || Boolean(reason);
     if (typing) {
         guide.textContent = typingGuide;
@@ -187,7 +189,7 @@ function showControls(useKeyboard = false) {
         checkPermission();
     } else {
         const example = sequence.step === 10 ? 'Count “ten, twenty, thirty”' : 'Say “twenty one” for 21';
-        guide.textContent = example + ' or “add 6” in English. Start listening may send audio to a speech service. Record handles pauses on this device.';
+        guide.textContent = example + ' or “add 6”. Hands-free listens locally. Quick phrase may send audio to a speech service.';
     }
     mic.scrollIntoView({ block: 'nearest' });
 }
@@ -271,11 +273,23 @@ dialog.addEventListener('close', () => {
     }
 });
 for (const button of methods) button.addEventListener('click', () => choose(button.dataset.mode));
-listen.addEventListener('click', () => session ? stop() : start());
-setupClips(parseCount, confirmTotal, () => {
+// If the recognizer ends during a press on Stop, releasing must not start a new session.
+let pressedSession;
+listen.addEventListener('pointerdown', () => { pressedSession = session; });
+listen.addEventListener('keydown', event => {
+    if (!event.repeat && [' ', 'Enter'].includes(event.key)) pressedSession = session;
+});
+listen.addEventListener('click', () => {
+    const stale = pressedSession && pressedSession !== session;
+    pressedSession = null;
+    if (!stale) session ? stop() : start();
+});
+function stopLive() {
     if (session) stop();
     if (live.active) clearDraft();
-});
+}
+const rememberModel = setupClips(parseCount, confirmTotal, stopLive);
+setupHandsFree({ parse: parseCount, confirm: confirmTotal, stopLive, rememberModel, total: () => count });
 keyboard.addEventListener('click', () => {
     stop();
     clearDraft();
