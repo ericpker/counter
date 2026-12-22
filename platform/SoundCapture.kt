@@ -10,6 +10,7 @@ internal object SoundCapture {
     private const val CHANNELS = AudioFormat.CHANNEL_IN_MONO
     private const val FORMAT = AudioFormat.ENCODING_PCM_16BIT
     private const val MAX_SECONDS = 90
+    private const val STREAM_STALL_NANOS = 5_000_000_000L
     const val FRAME = RATE / 100
 
     fun levels(samples: ShortArray): DoubleArray {
@@ -39,7 +40,7 @@ internal object SoundCapture {
 
     fun stream(active: () -> Boolean, ready: () -> Unit, deliver: (ShortArray) -> Unit) {
         capture(RecordingReader.RATE, active, ready) { recorder ->
-            streamBlocks(active, recorder::read, deliver)
+            streamBlocks(active, recorder::read, deliver = deliver)
         }
     }
 
@@ -90,11 +91,20 @@ internal object SoundCapture {
     fun streamBlocks(
         active: () -> Boolean,
         read: (ShortArray, Int, Int, Int) -> Int,
+        clock: () -> Long = System::nanoTime,
         deliver: (ShortArray) -> Unit,
     ) {
+        var lastFrame = clock()
         while (active()) {
             val block = ShortArray(RecordingReader.RATE / 10)
-            val n = fill(block, active, read)
+            val n = fill(block, active) { data, offset, size, mode ->
+                val count = read(data, offset, size, mode)
+                // A quiet microphone still delivers samples. Only a lack of
+                // frames indicates a stalled device, and Stop takes priority.
+                if (count > 0) lastFrame = clock()
+                else if (count == 0 && active()) check(clock() - lastFrame < STREAM_STALL_NANOS)
+                count
+            }
             if (n == block.size) deliver(block)
             else if (n > 0) deliver(block.copyOf(n))
         }

@@ -99,13 +99,13 @@ class SoundCaptureTest {
                 repeat(size) { data[offset + it] = (sent++).toShort() }
                 size
             }
-        }, blocks::add)
+        }, deliver = blocks::add)
         assertEquals(17, blocks.last().size)
         assertArrayEquals(ShortArray(total) { it.toShort() }, blocks.flatMap { it.asList() }.toShortArray())
     }
 
     @Test
-    fun streamDoesNotStopAtTheClipLimitOrEmitEmptyBlocks() {
+    fun ninetyOneSecondsOfSilentFramesAreNotAStallOrAClipLimit() {
         var sent = 0
         var total = 0
         var listening = true
@@ -117,10 +117,44 @@ class SoundCaptureTest {
                 sent += size
                 size
             }
-        }) { block ->
+        }, clock = { sent * 1_000_000_000L / RecordingReader.RATE }) { block ->
             check(block.isNotEmpty() && block.size <= RecordingReader.RATE / 4)
+            check(block.all { it == 0.toShort() })
             total += block.size
         }
-        assertEquals(sent, total)
+        assertEquals(91 * RecordingReader.RATE, total)
+    }
+
+    @Test
+    fun stalledStreamTimesOutFiveSecondsAfterTheLastPartialRead() {
+        var nanos = 0L
+        var calls = 0
+        assertThrows(IllegalStateException::class.java) {
+            SoundCapture.streamBlocks({ true }, { _, _, _, _ ->
+                when (++calls) {
+                    1 -> { nanos = 4_000_000_000L; 0 }
+                    2 -> { nanos = 4_500_000_000L; 10 }
+                    3 -> { nanos = 9_499_999_999L; 0 }
+                    4 -> { nanos = 9_500_000_000L; 0 }
+                    else -> throw AssertionError("Stalled capture did not stop")
+                }
+            }, { nanos }) { throw AssertionError("Offered an incomplete stream") }
+        }
+        assertEquals(4, calls)
+    }
+
+    @Test
+    fun stopDuringAnEmptyReadKeepsTheTailEvenAtTheTimeout() {
+        var nanos = 0L
+        var active = true
+        var tail = 0
+        SoundCapture.streamBlocks({ active }, { _, offset, _, _ ->
+            if (offset == 0) 17 else {
+                active = false
+                nanos = 5_000_000_000L
+                0
+            }
+        }, { nanos }) { tail += it.size }
+        assertEquals(17, tail)
     }
 }
